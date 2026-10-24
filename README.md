@@ -1,80 +1,102 @@
 # SVG Editor CLI
 
-软件设计 PJ1 的 TypeScript 命令行 SVG 编辑器。当前仓库处于 **第一步：项目骨架**，重点是把目录边界、核心抽象和两种设计模式（Command、Composite）搭好，后续再逐步填入解析、SVG 读写和全部命令。
+软件设计 PJ1：TypeScript + Node.js 的命令行 SVG 编辑器。核心设计为 **Command 模式**（命令对象、undo/redo）与 **Composite 模式**（`<g>` 与叶子图形统一操作）。
+
+当前已实现实验要求的第一阶段完整命令集；插件化 `box` 类型不在本阶段范围内。
 
 ## 快速开始
 
-要求 Node.js **22.18+**（直接运行 `.ts`，无需先编译；本机为 Node 24）。
+要求 Node.js **22.18+**（当前使用 Node 24，直接运行 `.ts`）。
 
 ```bash
-# 运行 REPL（骨架阶段仅实现 help / exit / quit）
-npm run cli
-
-# 运行领域层与命令层测试
-npm test
+npm install        # 安装 TypeScript 类型与 fast-xml-parser
+npm run cli        # 启动 REPL
+npm test           # 28 个领域/命令/SVG/解析测试
+npm run typecheck  # tsc --noEmit
+npm run build      # 输出到 dist/
 ```
 
-类型检查与构建需要安装开发依赖：
+也可以直接运行 `node src/presentation/cli.ts`，不依赖编译步骤。
 
-```bash
-npm install
-npm run typecheck
-npm run build
+一个最小示例：
+
+```text
+$ npm run cli
+svg-editor 0.1 — type 'help' for commands
+
+svg> init 400 200
+canvas 400x200 created
+svg> create g flow
+g#flow created
+svg> create rect start 30 70 120 60 #4a90d9 in flow
+rect#start created in g#flow
+svg> create line edge 150 100 250 100 black in flow
+line#edge created in g#flow
+svg> create rect end 250 70 120 60 #f5a623 in flow
+rect#end created in g#flow
+svg> tree
+svg (400x200)
+└── g#flow
+    ├── rect#start  x=30 y=70 w=120 h=60 fill=#4a90d9
+    ├── line#edge   (150,100) -> (250,100) stroke=black
+    └── rect#end    x=250 y=70 w=120 h=60 fill=#f5a623
+svg> save flow.svg
+saved to flow.svg (4 elements)
 ```
+
+## 已实现命令
+
+- 文档：`init`、`read`、`save`、`canvas`
+- 编辑：`create`（rect / circle / ellipse / line / text / g，支持 `in <containerId>`）、`delete`、`move`、`scale`、`set`、`group`、`ungroup`、`addto`、`front`、`back`
+- 历史：`undo`、`redo`
+- 显示：`tree`、`show`、`help`
+- REPL：整行 `#` 注释、双引号文本、`exit` / `quit`
+
+行为约定：
+
+- 一条编辑命令 = 一个 undo 单元；
+- `init` / `read` / `save` / 带参数的 `canvas` 会清空历史并暂时禁用 undo/redo，直到下一次编辑命令；
+- 所有错误统一输出 `error: ...`，命令失败不改变文档；
+- 读入外部 SVG 时缺失 id 自动补全并打印 `warning:`；
+- SVG 保存/读取保持元素顺序、样式和文本内容。
 
 ## 目录结构
 
 ```text
 SVG_editor_CLI/
 ├── doc/
-│   └── README.md              # 架构方案、模式说明、变化点与后续计划
+│   ├── README.md              # 架构方案、过程记录、一致性与质量保证
+│   └── diagrams/              # 组件图与类图的 PlantUML 源文件
 ├── src/
-│   ├── domain/                # 领域模型：不依赖 CLI / XML / 历史栈
-│   │   ├── shapes/            # Composite 的叶子：Rect / Circle / Ellipse / Line / Text
-│   │   ├── CanvasDocument.ts  # 画布尺寸 + 根 Group + id 索引
-│   │   ├── Group.ts           # Composite 的 Composite，实现统一操作
-│   │   ├── Shape.ts           # Composite 的 Component，抽象基类
-│   │   ├── ShapeContainer.ts  # 父容器能力接口
-│   │   ├── ShapeIndex.ts      # 全树 id 唯一性索引
-│   │   └── ShapeVisitor.ts    # 显示/序列化的统一遍历入口
-│   ├── application/           # 用例与命令编排：Command 模式
-│   │   ├── commands/          # Create / Move / Delete 三个基础命令
-│   │   ├── Command.ts         # Command 接口与编辑/文档命令分类
-│   │   ├── CommandManager.ts  # Invoker：undo/redo 栈与 IO 锁定
-│   │   └── EditorSession.ts   # 当前文档 + 历史栈的会话边界
-│   ├── infrastructure/        # SVG 读写（下一阶段实现）
-│   ├── presentation/          # REPL 入口、命令解析与显示（逐步实现）
-│   └── shared/                # 错误类型等跨层共享内容
-├── test/                      # Node.js 内置测试
+│   ├── domain/                # Shape/Group/叶子、CanvasDocument、ShapeIndex、ShapeFactory
+│   ├── application/           # Command 接口、CommandManager、13 个命令、撤销快照、端口
+│   ├── infrastructure/svg/    # SvgReader / SvgWriter（实现端口）
+│   ├── presentation/          # CLI、解析器、分发器、显示格式化器
+│   └── shared/                # 错误、数字格式、树工具
+├── test/                      # Node 内置测试与 SVG fixture
 ├── package.json
-├── tsconfig.json
-└── README.md
+└── tsconfig.json
 ```
 
-## 两种设计模式的落点
+## 两种设计模式
 
-| 模式 | 角色 | 当前代码 |
+| 模式 | 角色 | 落点 |
 |---|---|---|
-| **Command** | Command | `Command` / `EditCommand` / `DocumentCommand` 接口 |
-| | ConcreteCommand | `CreateShapeCommand`、`MoveShapeCommand`、`DeleteShapeCommand` |
-| | Invoker | `CommandManager`（undo/redo、IO 后锁定） |
-| | Receiver | `Shape`、`Group`、`CanvasDocument` |
-| **Composite** | Component | `Shape` |
-| | Leaf | `Rect`、`Circle`、`Ellipse`、`Line`、`Text` |
-| | Composite | `Group` |
-| | Client | `MoveShapeCommand` 等只面向 `Shape`，不关心子节点数量 |
+| **Command** | Command / ConcreteCommand / Invoker / Receiver | `application/Command.ts`、`application/commands/*`、`CommandManager`、`Shape` / `CanvasDocument` |
+| **Composite** | Component / Leaf / Composite | `Shape`、`Rect` / `Circle` / `Ellipse` / `Line` / `Text`、`Group` |
 
-`Group.move()` / `Group.scale()` 会把操作递归到所有子孙；`Group.append()` 维护父引用并阻断成环，因此一棵子树可以在命令层被当作单个图形处理。
+`Group` 本身也是 `Shape`，所以 `move` / `scale` / `delete` / `set` 等命令对 `<g>` 与叶子图形使用同一接口；`Group.append()` 维护父引用并拒绝成环。`ShapeFactory` 是唯一的“类型名 → 类”分派点，`CommandDispatcher` 是唯一的“命令名 → 实现”分派点。
 
-## 当前完成度
+## 质量保证
 
-- ✅ 目录与 TypeScript / Node 运行基线
-- ✅ Composite 领域模型与全树 id 索引
-- ✅ Command 接口、undo/redo 管理器、三个基础命令
-- ✅ REPL 外壳、帮助文本、测试
-- ⬜ 命令解析与分发（下一阶段）
-- ⬜ SVG `read` / `save`
-- ⬜ `scale`、`set`、`group`、`ungroup`、`addto`、`front` / `back` 等命令
-- ⬜ `tree` / `show` 输出与全部错误消息对齐
+- 28 个测试覆盖：Composite 递归、命令 undo/redo、结构变更顺序恢复、解析器引号/注释、SVG 自动 id 与 round-trip、分发器错误路径；
+- `npm run typecheck` 通过；
+- 使用真实 CLI transcript 验证了 `init` / `create` / `group` / `tree` / `show` / `save` / `read` / 错误输出；
+- 详细设计说明见 [doc/README.md](doc/README.md)。
 
-详细架构说明见 [doc/README.md](doc/README.md)。
+## 已知边界
+
+- 不实现 `box` 插件类型（实验文档明确为后续插件化阶段目标）；
+- 不解析 SVG 的 CSS、`transform`、`use`、`defs` 等高级特性；读取时未知元素会给出 warning；
+- 不实现结构路径寻址，所有命令通过 id 定位；
+- CLI 当前仅支持交互式 REPL，不支持单命令参数模式。

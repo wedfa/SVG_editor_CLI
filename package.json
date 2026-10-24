@@ -1,0 +1,20 @@
+{
+  "name": "svg-editor-cli",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "A TypeScript SVG editor with a command-line REPL, built around Command and Composite.",
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "scripts": {
+    "cli": "node src/presentation/cli.ts",
+    "test": "node test/domain/Group.test.ts && node test/domain/Shapes.test.ts && node test/application/CommandManager.test.ts",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "build": "tsc -p tsconfig.json"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.2",
+    "typescript": "^5.9.2"
+  }
+}

@@ -1,0 +1,9 @@
+node_modules/
+dist/
+coverage/
+*.log
+*.tsbuildinfo
+.npm-cache/
+.DS_Store
+Thumbs.db
+.vscode/

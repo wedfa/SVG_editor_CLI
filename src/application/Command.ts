@@ -1,5 +1,7 @@
 export interface CommandResult {
   readonly message: string;
+  /** 读入外部 SVG 等场景的非致命提示，由 CLI 逐行输出。 */
+  readonly warnings?: readonly string[];
 }
 
 /**

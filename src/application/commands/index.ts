@@ -1,3 +1,13 @@
+export { AddToGroupCommand } from './AddToGroupCommand.ts';
 export { CreateShapeCommand } from './CreateShapeCommand.ts';
 export { DeleteShapeCommand } from './DeleteShapeCommand.ts';
+export { GroupShapesCommand } from './GroupShapesCommand.ts';
+export { InitCanvasCommand } from './InitCanvasCommand.ts';
 export { MoveShapeCommand } from './MoveShapeCommand.ts';
+export { ReadSvgCommand } from './ReadSvgCommand.ts';
+export { ReorderShapeCommand } from './ReorderShapeCommand.ts';
+export { ResizeCanvasCommand } from './ResizeCanvasCommand.ts';
+export { SaveSvgCommand } from './SaveSvgCommand.ts';
+export { ScaleShapeCommand } from './ScaleShapeCommand.ts';
+export { SetAttributeCommand } from './SetAttributeCommand.ts';
+export { UngroupCommand } from './UngroupCommand.ts';

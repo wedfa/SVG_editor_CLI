@@ -9,12 +9,15 @@
   },
   "scripts": {
     "cli": "node src/presentation/cli.ts",
-    "test": "node test/domain/Group.test.ts && node test/domain/Shapes.test.ts && node test/application/CommandManager.test.ts",
-    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "node test/all.test.ts",
+    "typecheck": "tsc -p tsconfig.test.json",
     "build": "tsc -p tsconfig.json"
   },
   "devDependencies": {
     "@types/node": "^24.19.2",
     "typescript": "^5.9.2"
+  },
+  "dependencies": {
+    "fast-xml-parser": "^5.11.2"
   }
 }

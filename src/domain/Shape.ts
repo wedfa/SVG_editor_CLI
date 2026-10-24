@@ -74,6 +74,11 @@ export abstract class Shape {
     return this.styles.get(name);
   }
 
+  /** 撤销“给原本没有该样式的图形新增样式”时需要的反向操作。 */
+  removeStyle(name: StyleAttribute): void {
+    this.styles.delete(name);
+  }
+
   /**
    * 模板方法：公共样式统一处理，几何属性交给具体图形。
    * 这样 set 命令不需要按图形类型写 switch。

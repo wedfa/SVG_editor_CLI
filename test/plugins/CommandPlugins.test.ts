@@ -23,7 +23,8 @@ interface Harness {
 }
 
 function buildHarness(options: { stats?: boolean; dirLister?: DirectoryLister } = {}): Harness {
-  const context = new PluginContext();
+  const session = new EditorSession();
+  const context = new PluginContext(session);
   new BuiltinShapesPlugin().activate(context);
   new BoxPlugin().activate(context);
   new BuiltinCommandsPlugin().activate(context);
@@ -34,11 +35,17 @@ function buildHarness(options: { stats?: boolean; dirLister?: DirectoryLister } 
     new DirPlugin(options.dirLister).activate(context);
   }
 
-  const session = new EditorSession();
   const reader = new SvgReader(context.shapes);
   const writer = new SvgWriter();
   const dispatcher = new CommandDispatcher(
-    { session, reader, writer, shapes: context.shapes, commands: context.commands },
+    {
+      session,
+      reader,
+      writer,
+      shapes: context.shapes,
+      commands: context.commands,
+      decorators: context.decorators,
+    },
     context.commands,
   );
   return { dispatcher, session };

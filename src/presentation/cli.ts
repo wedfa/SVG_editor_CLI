@@ -12,8 +12,8 @@ const PROMPT = 'svg> ';
 async function main(): Promise<void> {
   console.log("svg-editor 0.1 — type 'help' for commands");
 
-  const runtime = await assembleRuntime();
   const session = new EditorSession();
+  const runtime = await assembleRuntime(session);
   const reader = new SvgReader(runtime.shapes);
   const writer = new SvgWriter();
   const dispatcher = new CommandDispatcher(
@@ -23,6 +23,7 @@ async function main(): Promise<void> {
       writer,
       shapes: runtime.shapes,
       commands: runtime.commands,
+      decorators: runtime.decorators,
     },
     runtime.commands,
   );

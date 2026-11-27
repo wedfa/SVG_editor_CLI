@@ -45,6 +45,7 @@ async function makeDispatcher(): Promise<{
       writer,
       shapes: runtime.shapes,
       commands: runtime.commands,
+      decorators: runtime.decorators,
     },
     runtime.commands,
   );

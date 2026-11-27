@@ -8,24 +8,44 @@ import type { Line } from '../../domain/shapes/Line.ts';
 import type { Rect } from '../../domain/shapes/Rect.ts';
 import type { Text } from '../../domain/shapes/Text.ts';
 import { formatNumber } from '../../shared/format.ts';
+import type { TreeDecorator } from '../../kernel/extensions/TreeDecorator.ts';
 
-/** `tree` 的结构树渲染器。属性内联，方便脱离画布判断几何。 */
+/**
+ * `tree` 的结构树渲染器。属性内联，方便脱离画布判断几何。
+ *
+ * 行尾标签由 TreeDecorator 扩展点提供；渲染器只负责按注册顺序拼接，
+ * 不认识任何具体标签。decorators 为空时输出与 Phase 1 逐字节一致。
+ */
 export class TreeFormatter {
-  formatDocument(document: CanvasDocument): string {
-    const lines = [`svg (${formatNumber(document.width)}x${formatNumber(document.height)})`];
-    this.appendChildren(document.root.children, '', lines);
+  formatDocument(document: CanvasDocument, decorators: readonly TreeDecorator[] = []): string {
+    const tags = this.tagsFor(document, document.root, true, decorators);
+    const lines = [
+      `svg (${formatNumber(document.width)}x${formatNumber(document.height)})${tags}`,
+    ];
+    this.appendChildren(document.root.children, '', lines, document, decorators);
     return lines.join('\n');
   }
 
-  formatSubtree(shape: Shape): string {
-    const lines = [this.label(shape)];
+  formatSubtree(
+    shape: Shape,
+    document: CanvasDocument,
+    decorators: readonly TreeDecorator[] = [],
+  ): string {
+    const tags = this.tagsFor(document, shape, false, decorators);
+    const lines = [`${this.label(shape)}${tags}`];
     if (shape instanceof Group) {
-      this.appendChildren(shape.children, '', lines);
+      this.appendChildren(shape.children, '', lines, document, decorators);
     }
     return lines.join('\n');
   }
 
-  private appendChildren(children: readonly Shape[], prefix: string, lines: string[]): void {
+  private appendChildren(
+    children: readonly Shape[],
+    prefix: string,
+    lines: string[],
+    document: CanvasDocument,
+    decorators: readonly TreeDecorator[],
+  ): void {
     const labels = children.map((child) => this.label(child));
     const width = Math.max(0, ...labels.map((label) => label.length));
 
@@ -35,19 +55,35 @@ export class TreeFormatter {
       const details = child.accept(new TreeDetailsVisitor());
       const label = labels[index] ?? this.label(child);
       const padded = label.padEnd(width);
+      const tags = this.tagsFor(document, child, false, decorators);
       lines.push(
-        `${prefix}${connector}${padded}${details.length > 0 ? `  ${details}` : ''}`.trimEnd(),
+        `${prefix}${connector}${padded}${details.length > 0 ? `  ${details}` : ''}${tags}`.trimEnd(),
       );
 
       if (child instanceof Group) {
         const nextPrefix = `${prefix}${isLast ? '    ' : '│   '}`;
-        this.appendChildren(child.children, nextPrefix, lines);
+        this.appendChildren(child.children, nextPrefix, lines, document, decorators);
       }
     });
   }
 
   private label(shape: Shape): string {
     return `${shape.type}#${shape.id}`;
+  }
+
+  private tagsFor(
+    document: CanvasDocument,
+    shape: Shape,
+    isRoot: boolean,
+    decorators: readonly TreeDecorator[],
+  ): string {
+    const tags: string[] = [];
+    for (const decorator of decorators) {
+      for (const tag of decorator.decorate({ document, shape, isRoot })) {
+        if (tag.length > 0) tags.push(tag);
+      }
+    }
+    return tags.length > 0 ? ` ${tags.join(' ')}` : '';
   }
 }
 

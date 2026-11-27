@@ -5,6 +5,9 @@
   "contributes": {
     "shapes": [
       "box"
+    ],
+    "decorators": [
+      "box-type-label"
     ]
   }
 }

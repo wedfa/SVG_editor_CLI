@@ -12,3 +12,6 @@ export const SHAPE_ASSEMBLY: AssemblyMode = 'config';
 
 /** 第二个扩展点（Command）使用的装配方式。 */
 export const COMMAND_ASSEMBLY: AssemblyMode = 'config';
+
+/** 第三个扩展点（TreeDecorator）使用的装配方式。 */
+export const TREE_ASSEMBLY: AssemblyMode = 'code';

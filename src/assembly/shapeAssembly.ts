@@ -7,5 +7,5 @@ import { assembleRuntime } from './runtime.ts';
  * 真正的装配策略在 runtime.ts 与 selection.ts；这里只转发。
  */
 export async function assembleShapes(configPath?: string): Promise<ShapeRegistry> {
-  return (await assembleRuntime(configPath)).shapes;
+  return (await assembleRuntime(undefined, configPath)).shapes;
 }

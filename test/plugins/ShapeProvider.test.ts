@@ -17,7 +17,7 @@ import { ShapeRegistry } from '../../src/kernel/ShapeRegistry.ts';
 import { SvgEditorError } from '../../src/shared/errors.ts';
 
 function registryWith(...plugins: Array<{ activate(context: PluginContext): void }>): ShapeRegistry {
-  const context = new PluginContext();
+  const context = new PluginContext(new EditorSession());
   for (const plugin of plugins) plugin.activate(context);
   return context.shapes;
 }
@@ -137,6 +137,7 @@ test('box: 子部件 id 与文档冲突时整条命令失败且不留残余', as
       writer: new SvgWriter(),
       shapes: runtime.shapes,
       commands: runtime.commands,
+      decorators: runtime.decorators,
     },
     runtime.commands,
   );

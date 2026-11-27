@@ -28,6 +28,7 @@ export class SaveSvgCommand implements DocumentCommand {
 
     this.writer.write(document, path);
     document.setSourcePath(path);
+    this.session.markSaved();
 
     return {
       message: `saved to ${path} (${countDocumentShapes(document.root)} elements)`,

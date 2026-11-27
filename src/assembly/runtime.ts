@@ -1,20 +1,24 @@
 import { fileURLToPath } from 'node:url';
 
+import { EditorSession } from '../application/EditorSession.ts';
 import { PluginContext } from '../kernel/PluginContext.ts';
 import type { CommandRegistry } from '../kernel/CommandRegistry.ts';
 import type { ShapeRegistry } from '../kernel/ShapeRegistry.ts';
+import type { TreeDecoratorRegistry } from '../kernel/TreeDecoratorRegistry.ts';
 import { BoxPlugin } from '../plugins/box/BoxPlugin.ts';
 import { BuiltinCommandsPlugin } from '../plugins/commands-builtin/BuiltinCommandsPlugin.ts';
 import { BuiltinShapesPlugin } from '../plugins/builtin/BuiltinShapesPlugin.ts';
 import { DirPlugin } from '../plugins/dir/DirPlugin.ts';
 import { NodeDirectoryLister } from '../plugins/dir/NodeDirectoryLister.ts';
 import { StatsPlugin } from '../plugins/stats/StatsPlugin.ts';
+import { TreeStarPlugin } from '../plugins/tree-star/TreeStarPlugin.ts';
 import { loadPlugins } from './PluginLoader.ts';
-import { COMMAND_ASSEMBLY, SHAPE_ASSEMBLY } from './selection.ts';
+import { COMMAND_ASSEMBLY, SHAPE_ASSEMBLY, TREE_ASSEMBLY } from './selection.ts';
 
 export interface Runtime {
   readonly shapes: ShapeRegistry;
   readonly commands: CommandRegistry;
+  readonly decorators: TreeDecoratorRegistry;
   readonly context: PluginContext;
 }
 
@@ -29,10 +33,17 @@ export function defaultConfigPath(): string {
  * 每个扩展点在 selection.ts 里单独选择装配方式；配置装配的插件
  * 全部通过同一份 plugins.config.json 与同一个加载器装入。
  */
-export async function assembleRuntime(configPath?: string): Promise<Runtime> {
-  const context = new PluginContext();
+export async function assembleRuntime(
+  session: EditorSession = new EditorSession(),
+  configPath?: string,
+): Promise<Runtime> {
+  const context = new PluginContext(session);
 
-  if (SHAPE_ASSEMBLY === 'config' || COMMAND_ASSEMBLY === 'config') {
+  if (
+    SHAPE_ASSEMBLY === 'config' ||
+    COMMAND_ASSEMBLY === 'config' ||
+    TREE_ASSEMBLY === 'config'
+  ) {
     const result = await loadPlugins(configPath ?? defaultConfigPath(), context);
     for (const message of result.errors) {
       console.error(message);
@@ -50,5 +61,14 @@ export async function assembleRuntime(configPath?: string): Promise<Runtime> {
     new DirPlugin(new NodeDirectoryLister()).activate(context);
   }
 
-  return { shapes: context.shapes, commands: context.commands, context };
+  if (TREE_ASSEMBLY === 'code') {
+    new TreeStarPlugin().activate(context);
+  }
+
+  return {
+    shapes: context.shapes,
+    commands: context.commands,
+    decorators: context.decorators,
+    context,
+  };
 }

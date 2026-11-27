@@ -6,6 +6,7 @@ import type { EditorSession } from '../../application/EditorSession.ts';
 import type { DocumentReader } from '../../application/ports/DocumentReader.ts';
 import type { DocumentWriter } from '../../application/ports/DocumentWriter.ts';
 import type { CommandRegistry } from '../../kernel/CommandRegistry.ts';
+import type { TreeDecoratorRegistry } from '../../kernel/TreeDecoratorRegistry.ts';
 import type { ShapeRegistry } from '../../kernel/ShapeRegistry.ts';
 import type { CommandContext, CommandProvider, CommandToken } from '../../kernel/extensions/Command.ts';
 import type { PluginContext } from '../../kernel/PluginContext.ts';
@@ -63,6 +64,7 @@ export class BuiltinCommandProvider implements CommandProvider {
   private writer!: DocumentWriter;
   private shapes!: ShapeRegistry;
   private commands!: CommandRegistry;
+  private decorators!: TreeDecoratorRegistry;
   private readonly treeFormatter = new TreeFormatter();
   private readonly showFormatter = new ShowFormatter();
 
@@ -72,6 +74,7 @@ export class BuiltinCommandProvider implements CommandProvider {
     this.writer = context.writer;
     this.shapes = context.shapes;
     this.commands = context.commands;
+    this.decorators = context.decorators;
     return this.execute({ name, args });
   }
 
@@ -293,13 +296,13 @@ export class BuiltinCommandProvider implements CommandProvider {
     this.assertArgumentCount(args, 0, 1, 'tree [id]');
     const document = this.session.document;
     if (args.length === 0) {
-      return [this.treeFormatter.formatDocument(document)];
+      return [this.treeFormatter.formatDocument(document, this.decorators.all())];
     }
     const shape = document.getShape(args[0]?.value ?? '');
     return [
       shape === document.root
-        ? this.treeFormatter.formatDocument(document)
-        : this.treeFormatter.formatSubtree(shape),
+        ? this.treeFormatter.formatDocument(document, this.decorators.all())
+        : this.treeFormatter.formatSubtree(shape, document, this.decorators.all()),
     ];
   }
 

@@ -4,6 +4,7 @@ import { Text } from '../../domain/shapes/Text.ts';
 import type { Shape } from '../../domain/Shape.ts';
 import type { PluginContext } from '../../kernel/PluginContext.ts';
 import type { ShapeElement, ShapeProvider } from '../../kernel/extensions/ShapeProvider.ts';
+import type { TreeDecorationContext, TreeDecorator } from '../../kernel/extensions/TreeDecorator.ts';
 import { SvgEditorError } from '../../shared/errors.ts';
 import { attributeNumber, expectArgumentCount, numberArgument } from '../support/createArguments.ts';
 
@@ -18,10 +19,19 @@ export class BoxPlugin {
 
   activate(context: PluginContext): void {
     context.shapes.register(new BoxShapeProvider());
+    context.decorators.register(new BoxTreeDecorator());
   }
 }
 
 export default new BoxPlugin();
+
+class BoxTreeDecorator implements TreeDecorator {
+  readonly name = 'box-type-label';
+
+  decorate(context: TreeDecorationContext): readonly string[] {
+    return context.shape.pluginAttributes['data-kind'] === 'box' ? ['(box)'] : [];
+  }
+}
 
 class BoxShapeProvider implements ShapeProvider {
   readonly type = 'box';

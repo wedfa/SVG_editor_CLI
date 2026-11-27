@@ -17,6 +17,7 @@ interface PluginConfig {
 
 interface PluginContributions {
   readonly shapes?: readonly string[];
+  readonly commands?: readonly string[];
 }
 
 interface PluginModule {
@@ -39,7 +40,8 @@ export interface PluginLoadResult {
  * 按配置装配插件。
  *
  * 加载器只认模块路径与 contributes 声明，不硬编码任何具体插件；
- * 相对路径以配置文件所在目录为基准，成功/失败都走同一注册路径。
+ * 每个类别的注册都在事务中完成：失败（重复注册、清单不一致、
+ * activate 抛错）时回滚该插件的全部注册，保留已成功插件。
  */
 export async function loadPlugins(
   configPath: string,
@@ -84,34 +86,51 @@ export async function loadPlugins(
       continue;
     }
 
-    const snapshot = context.shapes.snapshot();
-    const typesBefore = new Set(context.shapes.types());
+    const shapeSnapshot = context.shapes.snapshot();
+    const commandSnapshot = context.commands.snapshot();
+    const shapesBefore = new Set(context.shapes.types());
+    const commandsBefore = new Set(context.commands.names());
+
     try {
       plugin.activate(context, entry.options);
     } catch (error) {
-      context.shapes.restore(snapshot);
-      if (error instanceof SvgEditorError && error.code === 'duplicate-shape-provider') {
-        const duplicate = /already registered: (.+)$/.exec(error.message)?.[1] ?? 'unknown';
-        errors.push(`error: duplicate registration: shapes/${duplicate}`);
-      } else {
-        errors.push(
-          `error: plugin failed to activate: ${pluginLabel} (${reasonOf(error)})`,
-        );
-      }
+      context.shapes.restore(shapeSnapshot);
+      context.commands.restore(commandSnapshot);
+      errors.push(duplicateMessage(error) ?? `error: plugin failed to activate: ${pluginLabel} (${reasonOf(error)})`);
       continue;
     }
 
-    const declared = manifest?.contributes.shapes ?? plugin.contributes?.shapes ?? [];
-    const registered = context.shapes.types().filter((type) => !typesBefore.has(type));
-    if (!sameNames(declared, registered)) {
-      context.shapes.restore(snapshot);
+    const declaredShapes = manifest?.contributes.shapes ?? plugin.contributes?.shapes ?? [];
+    const declaredCommands = manifest?.contributes.commands ?? plugin.contributes?.commands ?? [];
+    const registeredShapes = context.shapes.types().filter((type) => !shapesBefore.has(type));
+    const registeredCommands = context.commands.names().filter((name) => !commandsBefore.has(name));
+    if (
+      !sameNames(declaredShapes, registeredShapes) ||
+      !sameNames(declaredCommands, registeredCommands)
+    ) {
+      context.shapes.restore(shapeSnapshot);
+      context.commands.restore(commandSnapshot);
       errors.push(
-        `error: plugin manifest mismatch: ${pluginLabel} (declared: ${formatNames(declared)}, registered: ${formatNames(registered)})`,
+        `error: plugin manifest mismatch: ${pluginLabel} (declared: ${formatNames('shapes', declaredShapes)} ${formatNames('commands', declaredCommands)}, registered: ${formatNames('shapes', registeredShapes)} ${formatNames('commands', registeredCommands)})`,
       );
     }
   }
 
   return { errors };
+}
+
+/** 重复注册错误换成规范的 registration 消息；其他错误返回 null。 */
+function duplicateMessage(error: unknown): string | null {
+  if (!(error instanceof SvgEditorError)) return null;
+  const match = /already registered: (.+)$/.exec(error.message);
+  if (match === null) return null;
+  if (error.code === 'duplicate-shape-provider') {
+    return `error: duplicate registration: shapes/${match[1] ?? 'unknown'}`;
+  }
+  if (error.code === 'duplicate-command') {
+    return `error: duplicate registration: commands/${match[1] ?? 'unknown'}`;
+  }
+  return null;
 }
 
 function isValidEntry(entry: unknown): entry is PluginConfigEntry {
@@ -135,16 +154,23 @@ function readManifest(modulePath: string): PluginManifest | null {
   try {
     const raw = JSON.parse(readFileSync(resolve(dirname(modulePath), 'package.json'), 'utf8')) as {
       name?: unknown;
-      contributes?: { shapes?: unknown };
+      contributes?: { shapes?: unknown; commands?: unknown };
     };
     if (typeof raw.name !== 'string') return null;
-    const shapes = Array.isArray(raw.contributes?.shapes)
-      ? raw.contributes.shapes.filter((name): name is string => typeof name === 'string')
-      : [];
-    return { name: raw.name, contributes: { shapes } };
+    return {
+      name: raw.name,
+      contributes: {
+        shapes: stringList(raw.contributes?.shapes),
+        commands: stringList(raw.contributes?.commands),
+      },
+    };
   } catch {
     return null;
   }
+}
+
+function stringList(value: unknown): readonly string[] {
+  return Array.isArray(value) ? value.filter((name): name is string => typeof name === 'string') : [];
 }
 
 function isModuleNotFound(error: unknown): boolean {
@@ -166,6 +192,6 @@ function sameNames(declared: readonly string[], registered: readonly string[]): 
   );
 }
 
-function formatNames(names: readonly string[]): string {
-  return `shapes=[${names.join(', ')}]`;
+function formatNames(category: string, names: readonly string[]): string {
+  return `${category}=[${names.join(', ')}]`;
 }

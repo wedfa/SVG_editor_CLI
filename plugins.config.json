@@ -5,6 +5,15 @@
     },
     {
       "module": "./src/plugins/box/BoxPlugin.ts"
+    },
+    {
+      "module": "./src/plugins/commands-builtin/BuiltinCommandsPlugin.ts"
+    },
+    {
+      "module": "./src/plugins/stats/StatsPlugin.ts"
+    },
+    {
+      "module": "./src/plugins/dir/DirPlugin.ts"
     }
   ]
 }

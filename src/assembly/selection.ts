@@ -11,4 +11,4 @@ export type AssemblyMode = 'code' | 'config';
 export const SHAPE_ASSEMBLY: AssemblyMode = 'config';
 
 /** 第二个扩展点（Command）使用的装配方式。 */
-export const COMMAND_ASSEMBLY: AssemblyMode = 'code';
+export const COMMAND_ASSEMBLY: AssemblyMode = 'config';

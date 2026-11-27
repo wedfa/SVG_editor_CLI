@@ -10,3 +10,4 @@ import './plugins/CommandPlugins.test.ts';
 import './plugins/TreeDecorator.test.ts';
 import './plugins/AttributeHandler.test.ts';
 import './assembly/PluginAssembly.test.ts';
+import './assembly/PluginLoader.test.ts';

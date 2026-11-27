@@ -1,20 +1,15 @@
 /**
- * 装配方式选择处。
+ * 装配默认值。
  *
- * 内核与扩展点都不知道插件是怎么装进来的；这里的取值决定
- * composition root 用哪种方式装配插件。每个扩展点单独选择，
- * 便于逐个验证代码装配与配置装配。
+ * 最终架构只保留一个装配选择点：命令行开关。
+ * - 默认：代码装配（composition root 显式激活插件）；
+ * - --config <file>：配置装配（加载器按 plugins.config.json 装入）；
+ * - --builtins-only：代码装配但只装内置插件，用于 Phase 1 基线对照。
  */
 export type AssemblyMode = 'code' | 'config';
 
-/** 第一个扩展点（ShapeProvider）使用的装配方式。 */
-export const SHAPE_ASSEMBLY: AssemblyMode = 'config';
+/** 默认装配方式；--config 可覆盖为 config。 */
+export const DEFAULT_ASSEMBLY: AssemblyMode = 'code';
 
-/** 第二个扩展点（Command）使用的装配方式。 */
-export const COMMAND_ASSEMBLY: AssemblyMode = 'config';
-
-/** 第三个扩展点（TreeDecorator）使用的装配方式。 */
-export const TREE_ASSEMBLY: AssemblyMode = 'config';
-
-/** 第四个扩展点（AttributeHandler）使用的装配方式。 */
-export const ATTRIBUTE_ASSEMBLY: AssemblyMode = 'config';
+/** 默认是否装入新增的可选插件；--builtins-only 可关闭。 */
+export const DEFAULT_OPTIONAL_PLUGINS = true;

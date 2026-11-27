@@ -17,4 +17,4 @@ export const COMMAND_ASSEMBLY: AssemblyMode = 'config';
 export const TREE_ASSEMBLY: AssemblyMode = 'config';
 
 /** 第四个扩展点（AttributeHandler）使用的装配方式。 */
-export const ATTRIBUTE_ASSEMBLY: AssemblyMode = 'code';
+export const ATTRIBUTE_ASSEMBLY: AssemblyMode = 'config';

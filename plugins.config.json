@@ -17,6 +17,9 @@
     },
     {
       "module": "./src/plugins/tree-star/TreeStarPlugin.ts"
+    },
+    {
+      "module": "./src/plugins/box-attributes/BoxAttributePlugin.ts"
     }
   ]
 }

@@ -19,6 +19,7 @@ interface PluginContributions {
   readonly shapes?: readonly string[];
   readonly commands?: readonly string[];
   readonly decorators?: readonly string[];
+  readonly attributes?: readonly string[];
 }
 
 interface PluginModule {
@@ -87,17 +88,23 @@ export async function loadPlugins(
       continue;
     }
 
-    const shapeSnapshot = context.shapes.snapshot();
-    const commandSnapshot = context.commands.snapshot();
-    const decoratorSnapshot = context.decorators.snapshot();
-    const shapesBefore = new Set(context.shapes.types());
-    const commandsBefore = new Set(context.commands.names());
-    const decoratorsBefore = new Set(context.decorators.names());
+    const snapshots = {
+      shapes: context.shapes.snapshot(),
+      commands: context.commands.snapshot(),
+      decorators: context.decorators.snapshot(),
+      attributes: context.attributes.snapshot(),
+    };
+    const before = {
+      shapes: new Set(context.shapes.types()),
+      commands: new Set(context.commands.names()),
+      decorators: new Set(context.decorators.names()),
+      attributes: new Set(context.attributes.names()),
+    };
 
     try {
       plugin.activate(context, entry.options);
     } catch (error) {
-      rollback(context, shapeSnapshot, commandSnapshot, decoratorSnapshot);
+      restoreAll(context, snapshots);
       errors.push(
         duplicateMessage(error) ??
           `error: plugin failed to activate: ${pluginLabel} (${reasonOf(error)})`,
@@ -105,24 +112,28 @@ export async function loadPlugins(
       continue;
     }
 
-    const declaredShapes = manifest?.contributes.shapes ?? plugin.contributes?.shapes ?? [];
-    const declaredCommands = manifest?.contributes.commands ?? plugin.contributes?.commands ?? [];
-    const declaredDecorators =
-      manifest?.contributes.decorators ?? plugin.contributes?.decorators ?? [];
-    const registeredShapes = context.shapes.types().filter((type) => !shapesBefore.has(type));
-    const registeredCommands = context.commands.names().filter((name) => !commandsBefore.has(name));
-    const registeredDecorators = context.decorators
-      .names()
-      .filter((name) => !decoratorsBefore.has(name));
+    const declared = {
+      shapes: manifest?.contributes.shapes ?? plugin.contributes?.shapes ?? [],
+      commands: manifest?.contributes.commands ?? plugin.contributes?.commands ?? [],
+      decorators: manifest?.contributes.decorators ?? plugin.contributes?.decorators ?? [],
+      attributes: manifest?.contributes.attributes ?? plugin.contributes?.attributes ?? [],
+    };
+    const registered = {
+      shapes: context.shapes.types().filter((name) => !before.shapes.has(name)),
+      commands: context.commands.names().filter((name) => !before.commands.has(name)),
+      decorators: context.decorators.names().filter((name) => !before.decorators.has(name)),
+      attributes: context.attributes.names().filter((name) => !before.attributes.has(name)),
+    };
 
     if (
-      !sameNames(declaredShapes, registeredShapes) ||
-      !sameNames(declaredCommands, registeredCommands) ||
-      !sameNames(declaredDecorators, registeredDecorators)
+      !sameNames(declared.shapes, registered.shapes) ||
+      !sameNames(declared.commands, registered.commands) ||
+      !sameNames(declared.decorators, registered.decorators) ||
+      !sameNames(declared.attributes, registered.attributes)
     ) {
-      rollback(context, shapeSnapshot, commandSnapshot, decoratorSnapshot);
+      restoreAll(context, snapshots);
       errors.push(
-        `error: plugin manifest mismatch: ${pluginLabel} (declared: ${formatNames('shapes', declaredShapes)} ${formatNames('commands', declaredCommands)} ${formatNames('decorators', declaredDecorators)}, registered: ${formatNames('shapes', registeredShapes)} ${formatNames('commands', registeredCommands)} ${formatNames('decorators', registeredDecorators)})`,
+        `error: plugin manifest mismatch: ${pluginLabel} (declared: ${formatNames('shapes', declared.shapes)} ${formatNames('commands', declared.commands)} ${formatNames('decorators', declared.decorators)} ${formatNames('attributes', declared.attributes)}, registered: ${formatNames('shapes', registered.shapes)} ${formatNames('commands', registered.commands)} ${formatNames('decorators', registered.decorators)} ${formatNames('attributes', registered.attributes)})`,
       );
     }
   }
@@ -130,15 +141,18 @@ export async function loadPlugins(
   return { errors };
 }
 
-function rollback(
-  context: PluginContext,
-  shapes: ReturnType<PluginContext['shapes']['snapshot']>,
-  commands: ReturnType<PluginContext['commands']['snapshot']>,
-  decorators: ReturnType<PluginContext['decorators']['snapshot']>,
-): void {
-  context.shapes.restore(shapes);
-  context.commands.restore(commands);
-  context.decorators.restore(decorators);
+interface Snapshots {
+  readonly shapes: ReturnType<PluginContext['shapes']['snapshot']>;
+  readonly commands: ReturnType<PluginContext['commands']['snapshot']>;
+  readonly decorators: ReturnType<PluginContext['decorators']['snapshot']>;
+  readonly attributes: ReturnType<PluginContext['attributes']['snapshot']>;
+}
+
+function restoreAll(context: PluginContext, snapshots: Snapshots): void {
+  context.shapes.restore(snapshots.shapes);
+  context.commands.restore(snapshots.commands);
+  context.decorators.restore(snapshots.decorators);
+  context.attributes.restore(snapshots.attributes);
 }
 
 /** 重复注册错误换成规范的 registration 消息；其他错误返回 null。 */
@@ -151,6 +165,9 @@ function duplicateMessage(error: unknown): string | null {
   if (error.code === 'duplicate-command') return `error: duplicate registration: commands/${name}`;
   if (error.code === 'duplicate-tree-decorator') {
     return `error: duplicate registration: decorators/${name}`;
+  }
+  if (error.code === 'duplicate-attribute-handler') {
+    return `error: duplicate registration: attributes/${name}`;
   }
   return null;
 }
@@ -176,7 +193,12 @@ function readManifest(modulePath: string): PluginManifest | null {
   try {
     const raw = JSON.parse(readFileSync(resolve(dirname(modulePath), 'package.json'), 'utf8')) as {
       name?: unknown;
-      contributes?: { shapes?: unknown; commands?: unknown; decorators?: unknown };
+      contributes?: {
+        shapes?: unknown;
+        commands?: unknown;
+        decorators?: unknown;
+        attributes?: unknown;
+      };
     };
     if (typeof raw.name !== 'string') return null;
     return {
@@ -185,6 +207,7 @@ function readManifest(modulePath: string): PluginManifest | null {
         shapes: stringList(raw.contributes?.shapes),
         commands: stringList(raw.contributes?.commands),
         decorators: stringList(raw.contributes?.decorators),
+        attributes: stringList(raw.contributes?.attributes),
       },
     };
   } catch {

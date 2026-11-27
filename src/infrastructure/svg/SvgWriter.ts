@@ -93,6 +93,9 @@ class SvgShapeSerializer implements ShapeVisitor<string> {
       const text = typeof value === 'number' ? formatNumber(value) : String(value);
       parts.push(`${name}="${escapeAttribute(text)}"`);
     }
+    for (const [name, value] of Object.entries(shape.pluginAttributes)) {
+      parts.push(`${name}="${escapeAttribute(value)}"`);
+    }
     return parts.join(' ');
   }
 

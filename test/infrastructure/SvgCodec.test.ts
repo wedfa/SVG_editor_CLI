@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
+import { assembleShapes } from '../../src/assembly/shapeAssembly.ts';
 import { SvgReader } from '../../src/infrastructure/svg/SvgReader.ts';
 import { SvgWriter } from '../../src/infrastructure/svg/SvgWriter.ts';
 import { CanvasDocument } from '../../src/domain/CanvasDocument.ts';
@@ -12,7 +13,7 @@ import { countDocumentShapes } from '../../src/shared/shapeTree.ts';
 const fixture = fileURLToPath(new URL('../fixtures/import.svg', import.meta.url));
 
 test('reader: imports SVG, auto-assigns ids and preserves order', () => {
-  const result = new SvgReader().read(fixture);
+  const result = new SvgReader(assembleShapes()).read(fixture);
   const { document, warnings } = result;
 
   assert.equal(document.width, 400);
@@ -32,7 +33,7 @@ test('reader: imports SVG, auto-assigns ids and preserves order', () => {
 });
 
 test('writer: serializes and re-reads the document', () => {
-  const reader = new SvgReader();
+  const reader = new SvgReader(assembleShapes());
   const writer = new SvgWriter();
   const source = reader.read(fixture);
   const xml = writer.serialize(source.document);
@@ -52,7 +53,7 @@ test('writer: serializes and re-reads the document', () => {
 });
 
 test('writer: escapes text content and attributes', () => {
-  const reader = new SvgReader();
+  const reader = new SvgReader(assembleShapes());
   const writer = new SvgWriter();
 
   const document = new CanvasDocument(200, 100);
@@ -76,7 +77,7 @@ test('reader: uses viewBox as fallback and avoids auto-id collisions', () => {
   <rect id="rect1" x="1" y="2" width="3" height="4"/>
 </svg>`;
 
-  const result = new SvgReader().parse(xml);
+  const result = new SvgReader(assembleShapes()).parse(xml);
   assert.equal(result.document.width, 300);
   assert.equal(result.document.height, 150);
   assert.deepEqual(result.warnings, ['warning: assigned id rect2 to unnamed <rect>']);

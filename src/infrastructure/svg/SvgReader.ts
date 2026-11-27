@@ -2,9 +2,9 @@ import { readFileSync } from 'node:fs';
 import { XMLParser, XMLValidator } from 'fast-xml-parser';
 
 import { CanvasDocument } from '../../domain/CanvasDocument.ts';
-import { Group } from '../../domain/Group.ts';
 import type { Shape } from '../../domain/Shape.ts';
-import { ShapeFactory } from '../../domain/ShapeFactory.ts';
+import type { ShapeRegistry } from '../../kernel/ShapeRegistry.ts';
+import type { ShapeElement } from '../../kernel/extensions/ShapeProvider.ts';
 import type { DocumentReadResult, DocumentReader } from '../../application/ports/DocumentReader.ts';
 import { DuplicateIdError, SvgEditorError } from '../../shared/errors.ts';
 
@@ -19,15 +19,6 @@ interface ParseContext {
   readonly warnings: string[];
 }
 
-const SVG_GEOMETRY_ARGUMENTS: Readonly<Record<string, readonly string[]>> = {
-  rect: ['x', 'y', 'width', 'height'],
-  circle: ['cx', 'cy', 'r'],
-  ellipse: ['cx', 'cy', 'rx', 'ry'],
-  line: ['x1', 'y1', 'x2', 'y2'],
-  text: ['x', 'y'],
-  g: [],
-};
-
 /**
  * SVG 读入器。
  *
@@ -36,7 +27,7 @@ const SVG_GEOMETRY_ARGUMENTS: Readonly<Record<string, readonly string[]>> = {
  * 2. 再按文档顺序构建图形树，缺 id 时补 `标签名+序号` 并记录警告。
  */
 export class SvgReader implements DocumentReader {
-  private readonly factory = new ShapeFactory();
+  private readonly shapes: ShapeRegistry;
   private readonly parser = new XMLParser({
     preserveOrder: true,
     ignoreAttributes: false,
@@ -45,6 +36,10 @@ export class SvgReader implements DocumentReader {
     parseAttributeValue: false,
     processEntities: true,
   });
+
+  constructor(shapes: ShapeRegistry) {
+    this.shapes = shapes;
+  }
 
   read(path: string): DocumentReadResult {
     let xml: string;
@@ -137,31 +132,29 @@ export class SvgReader implements DocumentReader {
         continue;
       }
 
-      const argumentNames = SVG_GEOMETRY_ARGUMENTS[tag];
-      if (argumentNames === undefined) {
+      const attributes = attributesOf(node);
+      const element: ShapeElement = {
+        tagName: tag,
+        attributes,
+        text: tag === 'text' ? textContent(node).trim() : '',
+      };
+
+      // 图形类型分派完全交给扩展点注册表；内核不认识具体图形类型。
+      const provider = this.shapes.findElementProvider(element);
+      if (provider === undefined) {
         context.warnings.push(`warning: unsupported element <${tag}> skipped`);
         continue;
       }
 
-      const attributes = attributesOf(node);
       let id = attributes.id;
       if (id === undefined) {
         id = this.allocateId(tag, context);
         context.warnings.push(`warning: assigned id ${id} to unnamed <${tag}>`);
       }
 
-      const args = argumentNames.map((name) => String(numberAttribute(attributes, name)));
-      if (tag === 'text') {
-        args.push(textContent(node).trim());
-      }
-
-      // 图形类型分派只发生在 ShapeFactory；这里只做 XML 标签到构造参数的映射。
-      const shape = this.factory.create(tag, id, args);
-      if (shape instanceof Group) {
-        for (const child of this.buildShapes(childrenOf(node), context)) {
-          shape.append(child);
-        }
-      }
+      const children =
+        provider.container === true ? this.buildShapes(childrenOf(node), context) : [];
+      const shape = provider.restore(element, id, children);
 
       const style = this.styleOf(attributes);
       for (const [name, value] of Object.entries(style)) {
@@ -250,11 +243,6 @@ function textContent(node: RawNode): string {
     }
   }
   return text;
-}
-
-function numberAttribute(attributes: Readonly<Record<string, string>>, name: string): number {
-  const value = Number(attributes[name] ?? '0');
-  return Number.isFinite(value) ? value : 0;
 }
 
 function lengthAttribute(raw: string | undefined, fallback: number): number {

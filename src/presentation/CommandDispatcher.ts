@@ -5,7 +5,7 @@ import { ShowFormatter } from './format/ShowFormatter.ts';
 import type { EditorSession } from '../application/EditorSession.ts';
 import type { DocumentReader } from '../application/ports/DocumentReader.ts';
 import type { DocumentWriter } from '../application/ports/DocumentWriter.ts';
-import { ShapeFactory } from '../domain/ShapeFactory.ts';
+import type { ShapeRegistry } from '../kernel/ShapeRegistry.ts';
 import { CreateShapeCommand } from '../application/commands/CreateShapeCommand.ts';
 import { MoveShapeCommand } from '../application/commands/MoveShapeCommand.ts';
 import { DeleteShapeCommand } from '../application/commands/DeleteShapeCommand.ts';
@@ -44,7 +44,7 @@ const KNOWN_COMMANDS: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * 命令分发器：架构中允许按命令名分派的唯一位置（另一处是 ShapeFactory）。
+ * 命令分发器：内核中唯一按命令名分派的位置；图形类型由 ShapeRegistry 分派。
  * 解析后的参数在这里转换成 Command，再交给 CommandManager 执行。
  */
 export class CommandDispatcher {
@@ -52,14 +52,20 @@ export class CommandDispatcher {
   private readonly reader: DocumentReader;
   private readonly writer: DocumentWriter;
   private readonly parser = new CommandParser();
-  private readonly factory = new ShapeFactory();
+  private readonly shapes: ShapeRegistry;
   private readonly treeFormatter = new TreeFormatter();
   private readonly showFormatter = new ShowFormatter();
 
-  constructor(session: EditorSession, reader: DocumentReader, writer: DocumentWriter) {
+  constructor(
+    session: EditorSession,
+    reader: DocumentReader,
+    writer: DocumentWriter,
+    shapes: ShapeRegistry,
+  ) {
     this.session = session;
     this.reader = reader;
     this.writer = writer;
+    this.shapes = shapes;
   }
 
   dispatch(line: string): string[] {
@@ -199,7 +205,7 @@ export class CommandDispatcher {
       parent = this.groupTarget(parsed.containerId);
     }
 
-    const shape = this.factory.create(
+    const shape = this.shapes.create(
       type,
       id,
       parsed.body.slice(2).map((token) => token.value),

@@ -26,6 +26,7 @@ export abstract class Shape {
 
   private parentReference: ShapeContainer | null = null;
   private readonly styles = new Map<StyleAttribute, string>();
+  private readonly pluginAttributesValue = new Map<string, string>();
 
   protected constructor(id: string) {
     const normalized = id.trim();
@@ -68,6 +69,15 @@ export abstract class Shape {
 
   get styleAttributes(): Readonly<Record<string, string>> {
     return Object.fromEntries(this.styles);
+  }
+
+  /** 插件附加属性（例如 box 的 data-kind）；不进入 undo 快照与 set 白名单。 */
+  get pluginAttributes(): Readonly<Record<string, string>> {
+    return Object.fromEntries(this.pluginAttributesValue);
+  }
+
+  setPluginAttribute(name: string, value: string): void {
+    this.pluginAttributesValue.set(name, value);
   }
 
   getStyle(name: StyleAttribute): string | undefined {

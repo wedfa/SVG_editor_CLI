@@ -6,4 +6,4 @@ coverage/
 .npm-cache/
 .DS_Store
 Thumbs.db
-.vscode/
+.vscode/*

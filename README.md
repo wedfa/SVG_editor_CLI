@@ -94,6 +94,15 @@ SVG_editor_CLI/
 - 使用真实 CLI transcript 验证了 `init` / `create` / `group` / `tree` / `show` / `save` / `read` / 错误输出；
 - 详细设计说明见 [doc/README.md](doc/README.md)。
 
+## Phase 2 第一部分：VSCode 扩展
+
+`vscode-extension/` 是 Phase 2 第一部分的独立工程（与 CLI 无代码耦合），提供 .svg 文件徽标与原生大纲：
+
+- 功能、安装/启动与测试：见 [vscode-extension/README.md](vscode-extension/README.md)
+- 职责划分、Decorator / Adapter 分析、Phase 1 复用评估：见 [vscode-extension/docs/analysis.md](vscode-extension/docs/analysis.md)
+
+扩展独立构建（`cd vscode-extension && npm install && npm test`），不影响 CLI 的测试与构建。
+
 ## 已知边界
 
 - 不实现 `box` 插件类型（实验文档明确为后续插件化阶段目标）；

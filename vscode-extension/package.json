@@ -1,0 +1,36 @@
+{
+  "name": "svg-explorer-badge",
+  "displayName": "SVG Badge & Outline",
+  "description": "为 SVG 文件在 Explorer 中显示标记，并在原生大纲视图中展示 SVG 元素层级。",
+  "version": "0.1.0",
+  "publisher": "svgeditor-lab",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "keywords": [
+    "svg",
+    "outline",
+    "explorer",
+    "xml"
+  ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "main": "./out/src/extension.js",
+  "scripts": {
+    "compile": "tsc -p tsconfig.json",
+    "watch": "tsc -w -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "npm run compile && node --test \"out/test/*.test.js\"",
+    "vscode:prepublish": "npm run compile"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/vscode": "^1.90.0",
+    "typescript": "^5.9.2"
+  }
+}

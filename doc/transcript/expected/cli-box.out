@@ -1,0 +1,29 @@
+svg-editor 0.1 — type 'help' for commands
+svg> canvas 400x300 created
+svg> g#flow created
+svg> g#n1 created
+svg> svg (400x300) *
+├── g#flow *
+└── g#n1   (box) *
+    ├── rect#n1-rect   x=20 y=20 w=160 h=60 *
+    └── text#n1-label  (100,50) "开始" *
+svg> g#n1 updated: fill=#f5a623
+svg> g#n1 updated: label=处理数据
+svg> svg (400x300) *
+├── g#flow *
+└── g#n1   (box) *
+    ├── rect#n1-rect   x=20 y=20 w=160 h=60 fill=#f5a623 *
+    └── text#n1-label  (100,50) "处理数据" *
+svg> g#n1 moved by (10,10)
+svg> svg (400x300) *
+├── g#flow *
+└── g#n1   (box) *
+    ├── rect#n1-rect   x=30 y=30 w=160 h=60 fill=#f5a623 *
+    └── text#n1-label  (110,60) "处理数据" *
+svg> g#n1 moved back by (-10,-10)
+svg> svg (400x300) *
+├── g#flow *
+└── g#n1   (box) *
+    ├── rect#n1-rect   x=20 y=20 w=160 h=60 fill=#f5a623 *
+    └── text#n1-label  (100,50) "处理数据" *
+svg> bye

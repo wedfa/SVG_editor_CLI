@@ -1,0 +1,9 @@
+dir
+init 400 200
+create rect r1 0 0 10 10
+create circle c1 20 20 5
+stats
+create box n1 20 20 80 40 "标签"
+stats
+tree
+help

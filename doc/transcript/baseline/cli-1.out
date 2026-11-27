@@ -1,0 +1,30 @@
+svg-editor 0.1 — type 'help' for commands
+svg> canvas 400x200 created
+svg> g#flow created
+svg> rect#start created in g#flow
+svg> line#edge created in g#flow
+svg> rect#end created in g#flow
+svg> svg (400x200)
+└── g#flow
+    ├── rect#start  x=30 y=70 w=120 h=60 fill=#4a90d9
+    ├── line#edge   (150,100) -> (250,100) stroke=black
+    └── rect#end    x=250 y=70 w=120 h=60 fill=#f5a623
+svg> rect#start  parent=g#flow
+  x=30 y=70 width=120 height=60
+  fill=#4a90d9
+svg> rect#start moved by (10,10)
+svg> rect#start moved back by (-10,-10)
+svg> rect#start moved by (10,10)
+svg> rect#start updated: fill=#4a90d9
+svg> g#all created with 3 children
+svg> g#all
+├── rect#start  x=40 y=80 w=120 h=60 fill=#4a90d9
+├── line#edge   (150,100) -> (250,100) stroke=black
+└── rect#end    x=250 y=70 w=120 h=60 fill=#f5a623
+svg> g#all ungrouped (3 children)
+svg> rect#end deleted
+svg> svg (400x200)
+└── g#flow
+    ├── rect#start  x=40 y=80 w=120 h=60 fill=#4a90d9
+    └── line#edge   (150,100) -> (250,100) stroke=black
+svg> bye

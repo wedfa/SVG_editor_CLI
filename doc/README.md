@@ -252,9 +252,18 @@ node test/all.test.ts                                         # 69 项通过
 
 Phase 1 基线：--builtins-only 只装内置插件，帮助、tree 与命令集合与 Phase 1 一致（专项测试）。
 
-## 10. 已知缺口（收尾项）
+## 10. 交付验证脚本与标签
 
-- docs/metrics 的行数与圈复杂度脚本尚未提交（要求由脚本从 git 历史生成）。
-- 双装配的转录逐字节对比（cli-1.txt / box 会话 / stats+dir 会话）尚未固化。
-- 尚未打 tag p2。
-- 可选拓展（diamond 等）未实现。
+@@@bash
+# 指标：行数按内核/装配处/插件拆分 + 圈复杂度增量（数字来自 git 历史）
+node scripts/metrics.mjs final p2        # 输出 docs/metrics/generated.md；无 tag 时可用提交 SHA
+
+# 双装配一致性 + Phase 1 基线对比
+node scripts/verify-assembly.mjs
+@@@
+
+- 转录输入在 doc/transcript/（基础会话、box 会话、stats+dir 会话），期望输出在 expected/，
+  Phase 1 基线输出在 baseline/；三份会话在代码装配与配置装配下逐字节一致，cli-1 的
+  --builtins-only 输出与 Phase 1 基线逐字节一致。
+- 标签：final 打在 Phase 1 收尾提交（fe52ce3），p2 打在 Phase 2 收尾提交。
+- 未实现：可选拓展任务（diamond 等）。

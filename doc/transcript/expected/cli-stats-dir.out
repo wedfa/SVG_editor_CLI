@@ -1,0 +1,60 @@
+svg-editor 0.1 — type 'help' for commands
+svg> [DIR]  a-dir
+[DIR]  b-dir
+[FILE] demo.svg
+[FILE] plain.txt
+svg> canvas 400x200 created
+svg> rect#r1 created
+svg> circle#c1 created
+svg> rect: 1  circle: 1  (total 2, containers 0)
+svg> g#n1 created
+svg> rect: 2  circle: 1  text: 1  (total 4, containers 1)
+svg> svg (400x200) *
+├── rect#r1    x=0 y=0 w=10 h=10 *
+├── circle#c1  cx=20 cy=20 r=5 *
+└── g#n1      (box) *
+    ├── rect#n1-rect   x=20 y=20 w=80 h=40 *
+    └── text#n1-label  (60,40) "标签" *
+svg> Commands
+
+  Document
+    init [w] [h]                 new canvas (default 800x600)
+    read <file.svg>              load an SVG document
+    save [file.svg]              save current document
+    canvas [w] [h]               show or resize the canvas
+
+  Editing
+    create <type> <id> [params] [in <containerId>]
+      rect    <x> <y> <w> <h> [fill]
+      circle  <cx> <cy> <r> [fill]
+      ellipse <cx> <cy> <rx> <ry> [fill]
+      line    <x1> <y1> <x2> <y2> [stroke]
+      text    <x> <y> "content"
+      g
+    delete <id>                  delete a shape and its descendants
+    move <id> <dx> <dy>          move (Composite: recurses into groups)
+    scale <id> <factor>          scale (Composite: recurses into groups)
+    set <id> <attr> <value>      set a style or geometry attribute
+    group <newGid> <id>...       collect existing shapes into a new group
+    ungroup <gid>                dissolve a group
+    addto <gid> <id>             move an existing shape into a group
+    front <id> / back <id>       change z-order
+
+  History
+    undo / redo                  one editing command = one undo unit
+
+  Display
+    tree [id]                    show the document tree
+    show <id>                    show one shape's attributes
+    help                         show this help
+
+  Shell
+    exit / quit                  leave the editor
+
+Lines beginning with # are comments. Text arguments use double quotes.
+
+
+  Additional commands
+    stats                        count leaf shapes and containers
+    dir                          list files and folders in the working directory
+svg> bye

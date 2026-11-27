@@ -1,0 +1,11 @@
+init 400 300
+create g flow
+create box n1 20 20 160 60 "开始"
+tree
+set n1 fill #f5a623
+set n1 label "处理数据"
+tree
+move n1 10 10
+tree
+undo
+tree

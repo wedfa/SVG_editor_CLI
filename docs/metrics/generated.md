@@ -1,7 +1,7 @@
 # 指标（脚本生成）
 
 - 生成命令：node scripts/metrics.mjs fe52ce3 HEAD
-- 对比：fe52ce3 = fe52ce3 → HEAD = 8a956ea
+- 对比：fe52ce3 = fe52ce3 → HEAD = c6938ce
 - 范围：CLI（src/**）按内核 / 装配处 / 插件 / Phase 1 继承代码拆分；VSCode 扩展单独列出。
 - 行数含空行与注释；圈复杂度为近似计数（见脚本注释）。
 

@@ -1,0 +1,28 @@
+{
+  "name": "@svgframe/plugin-commands-builtin",
+  "private": true,
+  "type": "module",
+  "contributes": {
+    "commands": [
+      "init",
+      "read",
+      "save",
+      "canvas",
+      "create",
+      "delete",
+      "move",
+      "scale",
+      "set",
+      "group",
+      "ungroup",
+      "addto",
+      "front",
+      "back",
+      "undo",
+      "redo",
+      "tree",
+      "show",
+      "help"
+    ]
+  }
+}

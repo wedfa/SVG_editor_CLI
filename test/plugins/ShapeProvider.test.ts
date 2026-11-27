@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
+import { assembleRuntime } from '../../src/assembly/runtime.ts';
 import { assembleShapes } from '../../src/assembly/shapeAssembly.ts';
 import { CommandDispatcher } from '../../src/presentation/CommandDispatcher.ts';
 import { CanvasDocument } from '../../src/domain/CanvasDocument.ts';
@@ -127,13 +128,17 @@ test('box: 装了插件但子部件不完整时拒绝整份读入', () => {
 });
 
 test('box: 子部件 id 与文档冲突时整条命令失败且不留残余', async () => {
-  const shapes = await assembleShapes();
+  const runtime = await assembleRuntime();
   const session = new EditorSession();
   const dispatcher = new CommandDispatcher(
-    session,
-    new SvgReader(shapes),
-    new SvgWriter(),
-    shapes,
+    {
+      session,
+      reader: new SvgReader(runtime.shapes),
+      writer: new SvgWriter(),
+      shapes: runtime.shapes,
+      commands: runtime.commands,
+    },
+    runtime.commands,
   );
 
   dispatcher.dispatch('init 400 300');

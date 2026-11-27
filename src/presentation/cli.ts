@@ -2,7 +2,7 @@ import { createInterface } from 'node:readline/promises';
 import { pathToFileURL } from 'node:url';
 
 import { EditorSession } from '../application/EditorSession.ts';
-import { assembleShapes } from '../assembly/shapeAssembly.ts';
+import { assembleRuntime } from '../assembly/runtime.ts';
 import { CommandDispatcher } from './CommandDispatcher.ts';
 import { SvgReader } from '../infrastructure/svg/SvgReader.ts';
 import { SvgWriter } from '../infrastructure/svg/SvgWriter.ts';
@@ -12,13 +12,19 @@ const PROMPT = 'svg> ';
 async function main(): Promise<void> {
   console.log("svg-editor 0.1 — type 'help' for commands");
 
+  const runtime = await assembleRuntime();
   const session = new EditorSession();
-  const shapes = await assembleShapes();
+  const reader = new SvgReader(runtime.shapes);
+  const writer = new SvgWriter();
   const dispatcher = new CommandDispatcher(
-    session,
-    new SvgReader(shapes),
-    new SvgWriter(),
-    shapes,
+    {
+      session,
+      reader,
+      writer,
+      shapes: runtime.shapes,
+      commands: runtime.commands,
+    },
+    runtime.commands,
   );
 
   const readline = createInterface({

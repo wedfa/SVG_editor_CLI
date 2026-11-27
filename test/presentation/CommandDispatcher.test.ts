@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { assembleShapes } from '../../src/assembly/shapeAssembly.ts';
+import { assembleRuntime } from '../../src/assembly/runtime.ts';
 import { EditorSession } from '../../src/application/EditorSession.ts';
 import { CommandDispatcher } from '../../src/presentation/CommandDispatcher.ts';
 import type { DocumentReader, DocumentReadResult } from '../../src/application/ports/DocumentReader.ts';
@@ -36,7 +36,18 @@ async function makeDispatcher(): Promise<{
   writer: FakeWriter;
 }> {
   const writer = new FakeWriter();
-  const dispatcher = new CommandDispatcher(new EditorSession(), new FakeReader(), writer, await assembleShapes());
+  const runtime = await assembleRuntime();
+  const session = new EditorSession();
+  const dispatcher = new CommandDispatcher(
+    {
+      session,
+      reader: new FakeReader(),
+      writer,
+      shapes: runtime.shapes,
+      commands: runtime.commands,
+    },
+    runtime.commands,
+  );
   return { dispatcher, writer };
 }
 

@@ -18,6 +18,7 @@ interface PluginConfig {
 interface PluginContributions {
   readonly shapes?: readonly string[];
   readonly commands?: readonly string[];
+  readonly decorators?: readonly string[];
 }
 
 interface PluginModule {
@@ -40,8 +41,8 @@ export interface PluginLoadResult {
  * 按配置装配插件。
  *
  * 加载器只认模块路径与 contributes 声明，不硬编码任何具体插件；
- * 每个类别的注册都在事务中完成：失败（重复注册、清单不一致、
- * activate 抛错）时回滚该插件的全部注册，保留已成功插件。
+ * 每次激活都在事务中完成：失败（重复注册、清单不一致、activate
+ * 抛错）时回滚该插件的全部注册，保留已成功插件。
  */
 export async function loadPlugins(
   configPath: string,
@@ -88,30 +89,40 @@ export async function loadPlugins(
 
     const shapeSnapshot = context.shapes.snapshot();
     const commandSnapshot = context.commands.snapshot();
+    const decoratorSnapshot = context.decorators.snapshot();
     const shapesBefore = new Set(context.shapes.types());
     const commandsBefore = new Set(context.commands.names());
+    const decoratorsBefore = new Set(context.decorators.names());
 
     try {
       plugin.activate(context, entry.options);
     } catch (error) {
-      context.shapes.restore(shapeSnapshot);
-      context.commands.restore(commandSnapshot);
-      errors.push(duplicateMessage(error) ?? `error: plugin failed to activate: ${pluginLabel} (${reasonOf(error)})`);
+      rollback(context, shapeSnapshot, commandSnapshot, decoratorSnapshot);
+      errors.push(
+        duplicateMessage(error) ??
+          `error: plugin failed to activate: ${pluginLabel} (${reasonOf(error)})`,
+      );
       continue;
     }
 
     const declaredShapes = manifest?.contributes.shapes ?? plugin.contributes?.shapes ?? [];
     const declaredCommands = manifest?.contributes.commands ?? plugin.contributes?.commands ?? [];
+    const declaredDecorators =
+      manifest?.contributes.decorators ?? plugin.contributes?.decorators ?? [];
     const registeredShapes = context.shapes.types().filter((type) => !shapesBefore.has(type));
     const registeredCommands = context.commands.names().filter((name) => !commandsBefore.has(name));
+    const registeredDecorators = context.decorators
+      .names()
+      .filter((name) => !decoratorsBefore.has(name));
+
     if (
       !sameNames(declaredShapes, registeredShapes) ||
-      !sameNames(declaredCommands, registeredCommands)
+      !sameNames(declaredCommands, registeredCommands) ||
+      !sameNames(declaredDecorators, registeredDecorators)
     ) {
-      context.shapes.restore(shapeSnapshot);
-      context.commands.restore(commandSnapshot);
+      rollback(context, shapeSnapshot, commandSnapshot, decoratorSnapshot);
       errors.push(
-        `error: plugin manifest mismatch: ${pluginLabel} (declared: ${formatNames('shapes', declaredShapes)} ${formatNames('commands', declaredCommands)}, registered: ${formatNames('shapes', registeredShapes)} ${formatNames('commands', registeredCommands)})`,
+        `error: plugin manifest mismatch: ${pluginLabel} (declared: ${formatNames('shapes', declaredShapes)} ${formatNames('commands', declaredCommands)} ${formatNames('decorators', declaredDecorators)}, registered: ${formatNames('shapes', registeredShapes)} ${formatNames('commands', registeredCommands)} ${formatNames('decorators', registeredDecorators)})`,
       );
     }
   }
@@ -119,16 +130,27 @@ export async function loadPlugins(
   return { errors };
 }
 
+function rollback(
+  context: PluginContext,
+  shapes: ReturnType<PluginContext['shapes']['snapshot']>,
+  commands: ReturnType<PluginContext['commands']['snapshot']>,
+  decorators: ReturnType<PluginContext['decorators']['snapshot']>,
+): void {
+  context.shapes.restore(shapes);
+  context.commands.restore(commands);
+  context.decorators.restore(decorators);
+}
+
 /** 重复注册错误换成规范的 registration 消息；其他错误返回 null。 */
 function duplicateMessage(error: unknown): string | null {
   if (!(error instanceof SvgEditorError)) return null;
   const match = /already registered: (.+)$/.exec(error.message);
   if (match === null) return null;
-  if (error.code === 'duplicate-shape-provider') {
-    return `error: duplicate registration: shapes/${match[1] ?? 'unknown'}`;
-  }
-  if (error.code === 'duplicate-command') {
-    return `error: duplicate registration: commands/${match[1] ?? 'unknown'}`;
+  const name = match[1] ?? 'unknown';
+  if (error.code === 'duplicate-shape-provider') return `error: duplicate registration: shapes/${name}`;
+  if (error.code === 'duplicate-command') return `error: duplicate registration: commands/${name}`;
+  if (error.code === 'duplicate-tree-decorator') {
+    return `error: duplicate registration: decorators/${name}`;
   }
   return null;
 }
@@ -154,7 +176,7 @@ function readManifest(modulePath: string): PluginManifest | null {
   try {
     const raw = JSON.parse(readFileSync(resolve(dirname(modulePath), 'package.json'), 'utf8')) as {
       name?: unknown;
-      contributes?: { shapes?: unknown; commands?: unknown };
+      contributes?: { shapes?: unknown; commands?: unknown; decorators?: unknown };
     };
     if (typeof raw.name !== 'string') return null;
     return {
@@ -162,6 +184,7 @@ function readManifest(modulePath: string): PluginManifest | null {
       contributes: {
         shapes: stringList(raw.contributes?.shapes),
         commands: stringList(raw.contributes?.commands),
+        decorators: stringList(raw.contributes?.decorators),
       },
     };
   } catch {

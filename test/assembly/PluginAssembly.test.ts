@@ -21,4 +21,6 @@ test('装配：配置装配同时装入形状与命令插件', async () => {
   const help = runtime.commands.helpText();
   assert.match(help, /stats/);
   assert.match(help, /dir/);
+
+  assert.deepEqual([...runtime.decorators.names()], ['box-type-label', 'modified-star']);
 });

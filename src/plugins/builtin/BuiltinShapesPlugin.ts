@@ -28,6 +28,8 @@ export class BuiltinShapesPlugin {
   }
 }
 
+export default new BuiltinShapesPlugin();
+
 class RectShapeProvider implements ShapeProvider {
   readonly type = 'rect';
   readonly xmlTag = 'rect';

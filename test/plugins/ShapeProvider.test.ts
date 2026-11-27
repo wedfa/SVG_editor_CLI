@@ -34,8 +34,8 @@ function expectError(fn: () => unknown): SvgEditorError {
   assert.fail('expected an error');
 }
 
-test('shapes: 默认装配包含六种内置图形与 box', () => {
-  assert.deepEqual([...assembleShapes().types()], [
+test('shapes: 默认装配包含六种内置图形与 box', async () => {
+  assert.deepEqual([...(await assembleShapes()).types()], [
     'rect',
     'circle',
     'ellipse',
@@ -67,8 +67,8 @@ test('shapes: 重复注册同名 provider 被拒绝', () => {
   assert.match(error.message, /already registered: box/);
 });
 
-test('box: 创建得到容器与派生子部件 id', () => {
-  const shape = assembleShapes().create('box', 'n1', ['120', '100', '160', '60', '处理数据']);
+test('box: 创建得到容器与派生子部件 id', async () => {
+  const shape = (await assembleShapes()).create('box', 'n1', ['120', '100', '160', '60', '处理数据']);
   assert.ok(shape instanceof Group);
   assert.equal(shape.type, 'g');
   assert.deepEqual(shape.children.map((child) => child.id), ['n1-rect', 'n1-label']);
@@ -80,8 +80,8 @@ test('box: 创建得到容器与派生子部件 id', () => {
   assert.equal(shape.pluginAttributes['data-kind'], 'box');
 });
 
-test('box: 序列化带 data-kind，装插件时读回为 box', () => {
-  const shapes = assembleShapes();
+test('box: 序列化带 data-kind，装插件时读回为 box', async () => {
+  const shapes = await assembleShapes();
   const document = new CanvasDocument(800, 600);
   const box = shapes.create('box', 'n1', ['120', '100', '160', '60', '处理数据']);
   document.root.append(box);
@@ -126,8 +126,8 @@ test('box: 装了插件但子部件不完整时拒绝整份读入', () => {
   assert.match(error.message, /expect exactly one rect and one text/);
 });
 
-test('box: 子部件 id 与文档冲突时整条命令失败且不留残余', () => {
-  const shapes = assembleShapes();
+test('box: 子部件 id 与文档冲突时整条命令失败且不留残余', async () => {
+  const shapes = await assembleShapes();
   const session = new EditorSession();
   const dispatcher = new CommandDispatcher(
     session,

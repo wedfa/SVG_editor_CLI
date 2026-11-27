@@ -12,8 +12,8 @@ import { countDocumentShapes } from '../../src/shared/shapeTree.ts';
 
 const fixture = fileURLToPath(new URL('../fixtures/import.svg', import.meta.url));
 
-test('reader: imports SVG, auto-assigns ids and preserves order', () => {
-  const result = new SvgReader(assembleShapes()).read(fixture);
+test('reader: imports SVG, auto-assigns ids and preserves order', async () => {
+  const result = new SvgReader(await assembleShapes()).read(fixture);
   const { document, warnings } = result;
 
   assert.equal(document.width, 400);
@@ -32,8 +32,8 @@ test('reader: imports SVG, auto-assigns ids and preserves order', () => {
   );
 });
 
-test('writer: serializes and re-reads the document', () => {
-  const reader = new SvgReader(assembleShapes());
+test('writer: serializes and re-reads the document', async () => {
+  const reader = new SvgReader(await assembleShapes());
   const writer = new SvgWriter();
   const source = reader.read(fixture);
   const xml = writer.serialize(source.document);
@@ -52,8 +52,8 @@ test('writer: serializes and re-reads the document', () => {
   );
 });
 
-test('writer: escapes text content and attributes', () => {
-  const reader = new SvgReader(assembleShapes());
+test('writer: escapes text content and attributes', async () => {
+  const reader = new SvgReader(await assembleShapes());
   const writer = new SvgWriter();
 
   const document = new CanvasDocument(200, 100);
@@ -70,14 +70,14 @@ test('writer: escapes text content and attributes', () => {
   assert.equal(roundTripped.content, 'a < b & "c"');
 });
 
-test('reader: uses viewBox as fallback and avoids auto-id collisions', () => {
+test('reader: uses viewBox as fallback and avoids auto-id collisions', async () => {
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 150">
   <rect/>
   <rect id="rect1" x="1" y="2" width="3" height="4"/>
 </svg>`;
 
-  const result = new SvgReader(assembleShapes()).parse(xml);
+  const result = new SvgReader(await assembleShapes()).parse(xml);
   assert.equal(result.document.width, 300);
   assert.equal(result.document.height, 150);
   assert.deepEqual(result.warnings, ['warning: assigned id rect2 to unnamed <rect>']);

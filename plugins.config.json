@@ -1,0 +1,10 @@
+{
+  "plugins": [
+    {
+      "module": "./src/plugins/builtin/BuiltinShapesPlugin.ts"
+    },
+    {
+      "module": "./src/plugins/box/BoxPlugin.ts"
+    }
+  ]
+}

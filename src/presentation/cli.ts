@@ -13,7 +13,7 @@ async function main(): Promise<void> {
   console.log("svg-editor 0.1 — type 'help' for commands");
 
   const session = new EditorSession();
-  const shapes = assembleShapes();
+  const shapes = await assembleShapes();
   const dispatcher = new CommandDispatcher(
     session,
     new SvgReader(shapes),

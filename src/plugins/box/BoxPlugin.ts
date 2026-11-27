@@ -21,6 +21,8 @@ export class BoxPlugin {
   }
 }
 
+export default new BoxPlugin();
+
 class BoxShapeProvider implements ShapeProvider {
   readonly type = 'box';
   readonly xmlTag = 'g';

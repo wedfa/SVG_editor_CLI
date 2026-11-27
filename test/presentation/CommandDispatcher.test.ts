@@ -31,17 +31,17 @@ class FakeReader implements DocumentReader {
   }
 }
 
-function makeDispatcher(): {
+async function makeDispatcher(): Promise<{
   dispatcher: CommandDispatcher;
   writer: FakeWriter;
-} {
+}> {
   const writer = new FakeWriter();
-  const dispatcher = new CommandDispatcher(new EditorSession(), new FakeReader(), writer, assembleShapes());
+  const dispatcher = new CommandDispatcher(new EditorSession(), new FakeReader(), writer, await assembleShapes());
   return { dispatcher, writer };
 }
 
-test('dispatcher: no document error for editing and display commands', () => {
-  const { dispatcher } = makeDispatcher();
+test('dispatcher: no document error for editing and display commands', async () => {
+  const { dispatcher } = await makeDispatcher();
   assert.deepEqual(dispatcher.dispatch('tree'), [
     "error: no document. use 'init' or 'read' first",
   ]);
@@ -51,8 +51,8 @@ test('dispatcher: no document error for editing and display commands', () => {
   assert.deepEqual(dispatcher.dispatch('foo'), ['error: unknown command: foo']);
 });
 
-test('dispatcher: init/create/query/undo flow', () => {
-  const { dispatcher } = makeDispatcher();
+test('dispatcher: init/create/query/undo flow', async () => {
+  const { dispatcher } = await makeDispatcher();
 
   assert.deepEqual(dispatcher.dispatch('init 400 200'), ['canvas 400x200 created']);
   assert.deepEqual(dispatcher.dispatch('create g node1'), ['g#node1 created']);
@@ -85,8 +85,8 @@ test('dispatcher: init/create/query/undo flow', () => {
   assert.deepEqual(dispatcher.dispatch('scale start -1'), ['error: scale factor must be positive']);
 });
 
-test('dispatcher: validates ids, containers and unknown shape types', () => {
-  const { dispatcher } = makeDispatcher();
+test('dispatcher: validates ids, containers and unknown shape types', async () => {
+  const { dispatcher } = await makeDispatcher();
   dispatcher.dispatch('init');
 
   assert.deepEqual(dispatcher.dispatch('create rect r1 0 0 10 10'), ['rect#r1 created']);
@@ -105,8 +105,8 @@ test('dispatcher: validates ids, containers and unknown shape types', () => {
   assert.deepEqual(dispatcher.dispatch('delete nope'), ['error: no such shape: nope']);
 });
 
-test('dispatcher: save uses writer and locks history until next edit', () => {
-  const { dispatcher, writer } = makeDispatcher();
+test('dispatcher: save uses writer and locks history until next edit', async () => {
+  const { dispatcher, writer } = await makeDispatcher();
   dispatcher.dispatch('init 100 100');
   dispatcher.dispatch('create rect r1 0 0 10 10');
 
@@ -118,8 +118,8 @@ test('dispatcher: save uses writer and locks history until next edit', () => {
   assert.deepEqual(dispatcher.dispatch('undo'), ['rect#r2 creation undone']);
 });
 
-test('dispatcher: read replaces the document and reports warnings', () => {
-  const { dispatcher, writer } = makeDispatcher();
+test('dispatcher: read replaces the document and reports warnings', async () => {
+  const { dispatcher, writer } = await makeDispatcher();
   const output = dispatcher.dispatch('read other.svg');
   assert.deepEqual(output, [
     'warning: assigned id from-file',

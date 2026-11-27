@@ -1,225 +1,260 @@
-# 架构方案（PJ1 实现版）
+# 架构方案（Phase 2 插件化重构）
 
-> 本文档对应已完成的第一阶段命令行版本。`box` 插件类型、结构路径寻址、CSS/transform 解析不在本阶段范围。
+> 本文档对应第二部分「CLI 插件式重构」。Phase 1 的原始设计已归档到 [phase1-architecture.md](phase1-architecture.md)。
 >
-> 可渲染的详细图源：[组件图](diagrams/current-architecture.puml) · [领域类图](diagrams/domain-class.puml) · [命令类图](diagrams/command-class.puml)。下面同时给出一份可在 GitHub/Gitee 直接渲染的 Mermaid 组件图。
+> 相关文档：第一部分 VSCode 扩展见 [../vscode-extension/docs/analysis.md](../vscode-extension/docs/analysis.md)；扩展点清单与 ADR 在本文件 §3、§8。
 
-## 0. 完成范围
+## 1. 目标与结果
 
-- 六种内置图形：`rect`、`circle`、`ellipse`、`line`、`text`、`g`；
-- 全部编辑命令：`create`、`delete`、`move`、`scale`、`set`、`group`、`ungroup`、`addto`、`front`、`back`；
-- 文档与显示：`init`、`read`、`save`、`canvas`、`tree`、`show`、`help`；
-- 撤销重做：一条编辑命令一个 undo 单元，文档命令后清空并锁定历史；
-- SVG 读写：缺 id 自动补全、warning、顺序/样式/文本 round-trip；
-- REPL：双引号参数、整行 `#` 注释、统一 `error:` 输出；
-- 自动化测试 28 项与 `tsc --noEmit` 检查。
+把 Phase 1 的单体 CLI 重构为「内核 + 扩展点 + 插件 + 装配」：
 
-## 1. 模块划分
+- 内核只依赖接口，不认任何具体图形、命令、标签或属性语义；
+- 四个扩展点各至少有一个插件实现，且默认装配与 Phase 1 行为一致；
+- 同一个插件支持两种装入方式：代码装配（默认）与配置装配（--config）；
+- 新增插件时内核与既有插件的 diff 为 0。
 
-| 模块 | 目录 | 职责 | 不负责 |
-|---|---|---|---|
-| 表现层 | `src/presentation/` | REPL、分词、命令分发、`tree` / `show` 格式化、组合根 | 不直接改图形字段，不实现撤销逻辑 |
-| 应用层 | `src/application/` | Command 对象、undo/redo 栈、编辑快照、文档会话、IO 端口 | 不解析 XML，不打印终端输出 |
-| 领域层 | `src/domain/` | Shape 树、几何语义、Composite 规则、id 索引、画布文档、图形工厂 | 不依赖 readline、文件系统、XML、命令栈 |
-| 基础设施层 | `src/infrastructure/svg/` | SVG ↔ 领域对象；实现 application 端口 | 不依赖 presentation，不持有会话状态 |
-| 共享层 | `src/shared/` | 错误码、数字格式、树遍历工具 | 不包含业务规则 |
-
-### 组件图
-
-```mermaid
-flowchart TB
-  subgraph P["presentation"]
-    CLI["cli.ts<br/>composition root"]
-    DISP["CommandDispatcher"]
-    PARSER["CommandParser"]
-    FMT["TreeFormatter / ShowFormatter"]
-  end
-
-  subgraph A["application"]
-    SESSION["EditorSession"]
-    MANAGER["CommandManager"]
-    CMDS["Command interfaces<br/>EditCommand / DocumentCommand"]
-    CONCRETE["13 concrete commands<br/>edit + init/read/save/canvas"]
-    STATE["ShapeState<br/>undo snapshots"]
-    PORTS["DocumentReader / DocumentWriter"]
-  end
-
-  subgraph D["domain"]
-    TREE["Shape tree<br/>Shape + Group + leaves"]
-    FACTORY["ShapeFactory"]
-    DOC["CanvasDocument"]
-    INDEX["ShapeIndex"]
-    VISITOR["ShapeVisitor"]
-  end
-
-  subgraph I["infrastructure / svg"]
-    READER["SvgReader"]
-    WRITER["SvgWriter"]
-  end
-
-  CLI --> DISP
-  CLI --> SESSION
-  CLI --> READER
-  CLI --> WRITER
-  DISP --> PARSER
-  DISP --> CONCRETE
-  DISP --> FMT
-  DISP --> SESSION
-  SESSION --> MANAGER
-  SESSION --> DOC
-  MANAGER --> CMDS
-  CONCRETE --> STATE
-  CONCRETE --> TREE
-  CONCRETE --> DOC
-  CONCRETE --> PORTS
-  FACTORY --> TREE
-  DOC --> TREE
-  DOC --> INDEX
-  INDEX --> TREE
-  TREE -.-> VISITOR
-  READER -.->|implements| PORTS
-  WRITER -.->|implements| PORTS
-  READER --> FACTORY
-  READER --> DOC
-  WRITER --> TREE
-```
-
-> 详细版本见 [current-architecture.puml](diagrams/current-architecture.puml)。
-
-## 2. 设计模式的选择
-
-### 2.1 Command 模式（必须项）
-
-| 角色 | 代码 | 说明 |
-|---|---|---|
-| Command | `application/Command.ts` | `CommandBase.execute()`；`EditCommand.undo()`；`DocumentCommand` 无 undo |
-| ConcreteCommand | `application/commands/` | 13 个命令类 |
-| Invoker | `application/CommandManager.ts` | undo/redo 栈、IO 后锁定、redo 清空 |
-| Receiver | `Shape`、`Group`、`CanvasDocument`、`EditorSession` | 实际执行几何/文档修改 |
-| Client | `presentation/CommandDispatcher.ts` | 只把 token 变成命令，不执行修改 |
-
-编辑命令与撤销策略：
-
-| 命令 | 撤销方式 |
-|---|---|
-| `create` | 保存新建图形与父容器，undo 摘除并注销 id |
-| `delete` | 保存父容器和原下标，undo 插回原位置 |
-| `move` / `scale` / `set` | 保存 `ShapeState` 属性快照，undo 精确恢复 |
-| `group` | 保存每个图形的原父容器/下标，undo 先移除新组再逐项恢复 |
-| `ungroup` | 保存组位置与子节点，undo 重新收编 |
-| `addto` | 保存原父容器/下标 |
-| `front` / `back` | 保存原 z-order 下标 |
-
-关键点：
-
-1. 一条编辑命令成功执行后才入 undo 栈，失败不改变历史；
-2. `DocumentCommand` 执行成功后清空两栈并锁定历史，直到下一条编辑命令成功；
-3. `CommandManager` 不持有图形字段，不变成撤销 God Object；
-4. 命令对象拥有自己的撤销上下文，复杂命令可安全重做。
-
-### 2.2 Composite 模式（必须项）
-
-| 角色 | 代码 |
-|---|---|
-| Component | `domain/Shape.ts` |
-| Leaf | `Rect`、`Circle`、`Ellipse`、`Line`、`Text` |
-| Composite | `domain/Group.ts` |
-| Client | 所有编辑命令、格式化器、SVG 读写器 |
-
-统一操作：
-
-- `Group` 继承 `Shape`，因此可以继续嵌套，也可以作为 `in` / `addto` / `group` 的目标；
-- `Group.move()` / `Group.scale()` 递归到全部子孙；
-- `Group.append()` 自动从旧父容器摘除，并拒绝把容器放进自己的后代；
-- `ShapeIndex` 在整个文档范围维护 id 唯一性；
-- 样式属性由 `Shape` 基类维护，几何属性由叶子多态处理，避免按图形类型 `switch`；
-- 显示与序列化通过 `ShapeVisitor`，不把格式逻辑写进领域类。
-
-### 2.3 辅助结构
-
-- **Visitor**：`TreeFormatter`、`ShowFormatter`、`SvgShapeSerializer` 都实现 `ShapeVisitor`；
-- **Factory**：`ShapeFactory` 是唯一的“类型名 → 类”分派点；
-- **Ports & Adapters**：`DocumentReader` / `DocumentWriter` 定义在 application，`SvgReader` / `SvgWriter` 在 infrastructure 实现；
-- **Snapshot/Memento**：`ShapeState` 为 `move` / `scale` / `set` 提供严格撤销。
-
-## 3. 依赖方向规则
+## 2. 目录与分层
 
 ```text
-presentation ──► application ──► domain ──► shared
-      │                 │
-      └────► infrastructure ◄── ports
-                     │
-                     └────────► domain
+src/
+├── kernel/                 # 内核：扩展点接口与注册表，只有抽象
+│   ├── extensions/         # ShapeProvider / Command / TreeDecorator / AttributeHandler
+│   ├── ShapeRegistry.ts
+│   ├── CommandRegistry.ts
+│   ├── TreeDecoratorRegistry.ts
+│   ├── AttributeHandlerRegistry.ts
+│   └── PluginContext.ts    # 插件唯一的注册入口
+├── assembly/               # 装配处（不属于内核）
+│   ├── codeAssembly.ts     # 方式 A：组合根显式实例化插件
+│   ├── PluginLoader.ts     # 方式 B：按配置加载、校验、事务回滚
+│   ├── runtime.ts          # 选择装配方式并组装 Runtime
+│   └── selection.ts        # 默认装配方式与默认插件集合
+├── plugins/                # 插件实现（可独立启停）
+│   ├── builtin/            # 六种内置图形
+│   ├── commands-builtin/   # Phase 1 内置命令
+│   ├── box/                # box 图形 + (box) 树标签
+│   ├── box-attributes/     # box 的 fill / label 语义
+│   ├── stats/              # 命令插件：stats
+│   ├── dir/                # 命令插件：dir（含文件系统适配器）
+│   └── tree-star/          # 树标签插件：modified-star
+├── application/ domain/ infrastructure/ presentation/   # 沿用 Phase 1
 ```
 
-| 规则 | 是否允许 | 理由 |
-|---|---|---|
-| `presentation → application/domain` | 允许 | 解析命令、显示结果 |
-| `presentation → infrastructure` | 仅 `cli.ts` 组合根 | 只有组合根注入具体 SVG 适配器 |
-| `application → domain` | 允许 | 命令的 Receiver 是领域对象 |
-| `application → infrastructure` | **禁止** | 只依赖 `ports` 接口 |
-| `infrastructure → application/ports` | 允许 | 适配器实现端口（依赖倒置） |
-| `infrastructure → domain` | 允许 | 构造/遍历图形 |
-| `domain → 上层` | **禁止** | 保证领域模型可独立测试 |
-| `所有层 → shared` | 允许 | 错误、纯工具函数 |
-| `shared → 上层` | **禁止** | 保持最底层 |
+依赖方向：presentation → application → domain；kernel 只依赖 domain 与 application 的公开抽象；plugins 依赖 kernel 接口与领域抽象；assembly 依赖所有插件（只有装配处知道具体实现）。
 
-## 4. 变化点假设
+## 3. 扩展点清单
 
-| 变化点 | 可能变化 | 预留 / 决策 |
-|---|---|---|
-| 图形类型增加 | `box`、第三方插件类型 | `ShapeFactory` 统一构造；后续替换为 ShapeProvider 注册表 |
-| 复合图形语义 | `box` 的 `data-kind`、子部件 id 派生、set 传播 | 领域模型支持任意 Group 子树；插件阶段再引入模板与注册表 |
-| 撤销实现 | 更复杂属性、层级操作 | 每个命令自带撤销上下文；通用快照放在 `ShapeState` |
-| SVG 特性扩展 | CSS、transform、use、defs | 读写在 infrastructure 内演进，不污染命令/领域层 |
-| 缺 id 策略 | 前缀、保留 id、生成规则变化 | 先收集显式 id 再分配；`ShapeIndex` 负责最终唯一性 |
-| 容器变换表示 | 改子节点坐标 vs 写 transform | 当前递归修改几何，保证 scale/save 行为一致；若改用 transform，应在 Group 内封装 |
-| 交互通道扩展 | 脚本、agent、GUI | 解析器与命令对象分离，REPL 只负责 I/O |
-| 历史规模 | 大文档撤销占用 | Invoker/命令接口稳定，可替换快照策略 |
+| 扩展点 | 接口 | 内核调用位置 | 已有实现 | 禁用时的行为 | 违约时报错 |
+|---|---|---|---|---|---|
+| ShapeProvider | [ShapeProvider.ts](../src/kernel/extensions/ShapeProvider.ts) | 读回：SvgReader.buildShapes；创建：BuiltinCommandsPlugin.create 调用 ShapeRegistry.create | 六种内置图形、box | box 缺失时 data-kind="box" 的 g 降级为普通 g | duplicate-shape-provider；unknown-shape-type（unknown shape type: <t> (is the plugin loaded?)） |
+| Command | [Command.ts](../src/kernel/extensions/Command.ts) | CommandDispatcher.dispatch | 19 条内置命令、stats、dir | 未加载的命令得到 error: unknown command: <name> | duplicate-command |
+| TreeDecorator | [TreeDecorator.ts](../src/kernel/extensions/TreeDecorator.ts) | TreeFormatter.tagsFor（formatDocument / appendChildren 调用） | modified-star、(box) | 无标签，tree 输出与 Phase 1 逐字节一致 | duplicate-tree-decorator |
+| AttributeHandler | [AttributeHandler.ts](../src/kernel/extensions/AttributeHandler.ts) | SetAttributeCommand.execute | box 的 fill / label | 回落 Phase 1 白名单；未定义属性 error: unknown attribute: <attr> | duplicate-attribute-handler；多个命中时 ambiguous-attribute-handler |
 
-明确不预留：插件加载、结构路径寻址、CSS/transform 完整语义——超出第一阶段目标，提前抽象会固化错误假设。
+### 3.1 ShapeProvider
 
-## 5. 过程记录
+- 职责：一种图形类型的创建（CLI 参数）与读回（XML 元素），以及是否容器、是否认领某个元素。
+- 认领顺序：显式 claimsElement 优先，再按 xmlTag 默认匹配，因此 box 可以声明 xmlTag=g 而只认领 data-kind="box"。
+- 创建：create(id, args)，参数校验与报错保持 Phase 1 语义。
+- 读回：restore(element, id, children)，children 仅在 provider.container 为真时解析。
 
-1. **先搭边界**：领域模型、命令、IO、CLI 分离；每层可以单独测试。第一步只提交骨架，后续按命令族逐步补齐。
-2. **拒绝贫血模型**：几何字段私有，通过 `move` / `scale` / `setAttribute` 修改；命令层不出现 `switch(tag)`。
-3. **发现并修复 group undo 顺序 bug**：最初 undo 时先恢复兄弟节点、最后移除新组，导致新组占位使兄弟顺序变成 `a,c,b`。修复为先把新组从父容器摘出，再恢复各图形原下标；测试覆盖 `a,b,c` 顺序。
-4. **发现浮点撤销问题**：`move` 早期用 `-dx/-dy` 反向移动，长链操作可能积累误差；改为 `ShapeState` 快照撤销，`scale` / `set` 同样使用快照。
-5. **遵守“仅两处按名字分派”**：`SvgReader` 初版按 XML tag 写 `switch`，后来改为声明式“标签 → 属性参数”映射并统一调用 `ShapeFactory`，使类型分派只剩 ShapeFactory 一处、命令分派只剩 CommandDispatcher 一处。
-6. **读入 id 冲突**：自动补 id 前先扫描所有显式 id，再按 `tag+序号` 分配，避免自动生成的 id 与后出现的显式 id 冲突。
-7. **注释与颜色冲突**：解析器只把整行首 `#` 当注释，因此 `create rect r 0 0 10 10 #ffffff` 中的颜色保留；引号内 `#` 也不会被截断。
-8. **测试运行**：Node 测试使用单入口 `test/all.test.ts`，避免 Windows 沙箱下测试 runner 为多文件 spawn 子进程的 EPERM 问题。
+### 3.2 Command
 
-## 6. 一致性自查
+- 职责：命令名到实现的注册；内核只做解析、查表、调用与错误包装。
+- help：内置插件提供整块 HELP_TEXT，其他插件声明 helpLines，由 CommandRegistry.helpText() 统一追加，禁用插件时帮助文本不变。
 
-**模块划分**：实际目录与第 1 节一致。`src/infrastructure/svg` 已从占位变为 `SvgReader` / `SvgWriter`；`src/presentation` 增补了 `CommandDispatcher`、`CommandParser` 和 `format/`。
+### 3.3 TreeDecorator
 
-**依赖方向**：
+- 职责：给树行尾追加标签；渲染器只按注册顺序拼接。
+- 输入：document、shape、isRoot；实例可以在字段中自行维护状态（如 dirty 指纹表）。
 
-- `domain` 只 import `domain` 和 `shared`；
-- `application` 只 import `application` / `domain` / `shared`，不 import infrastructure / presentation；
-- `infrastructure/svg` import `application/ports`、`domain`、`shared`，不 import presentation；
-- `presentation` 中只有 `cli.ts` 直接 import `infrastructure/svg`；`CommandDispatcher` 面向 application 命令和 formatter；
-- 抽样检查通过，未见反向依赖。
+### 3.4 AttributeHandler
 
-**与原始方案的偏差**：原始方案把 ShapeFactory 预留在 application；实现时移到 domain，使 SvgReader 和 CLI 共用同一个唯一类型分派点，并保持 infrastructure 不依赖 application 具体实现。
+- 职责：定义「对某类图形设置某个属性」的语义，可以修改子部件。
+- 契约：handles 不修改文档；apply 失败由内核回滚；多个处理器同时命中时内核拒绝（见 ADR-1）。
 
-## 7. 质量保证手段
+## 4. 两种装配方式
 
-- 28 个自动化测试：
-  - Composite 递归/成环/重挂载；
-  - 命令 create/move/delete/scale/set/group/ungroup/addto/reorder 的撤销重做；
-  - 解析器引号、转义、注释、颜色；
-  - SVG 自动 id、viewBox 回退、round-trip、转义；
-  - 分发器错误消息、IO 历史锁、read/save 端口。
-- `npm run typecheck` 通过；
-- 手工过完整 transcript：`init` → `create ... in` → `tree` → `group` → `undo` → `redo` → `save` → `read` → 错误路径；
-- 实际保存与读回 `demo.svg` 验证 XML 合法性和路径行为；
-- 所有错误走统一 `error:` 前缀，命令失败不改变状态。
+### 4.1 方式 A：代码装配（默认）
 
-## 8. 后续可扩展
+组合根显式实例化插件；接入新插件只改 [codeAssembly.ts](../src/assembly/codeAssembly.ts) 一处：
 
-1. `ShapeProvider` 插件注册表与 `box` 类型；
-2. 完整 SVG `transform` / CSS / `<use>` 支持；
-3. 结构路径寻址与更丰富的显示；
-4. `final` tag、远程仓库推送与提交历史整理（当前仍需完成）。
+```ts
+new BoxPlugin().activate(context);
+new StatsPlugin().activate(context);
+new DirPlugin(new NodeDirectoryLister()).activate(context);
+```
+
+打开方式：
+
+```bash
+node src/presentation/cli.ts                       # 默认：代码装配 + 全部插件
+node src/presentation/cli.ts --builtins-only       # 代码装配，只装内置插件（Phase 1 基线）
+```
+
+### 4.2 方式 B：配置装配
+
+只修改仓库根 [plugins.config.json](../plugins.config.json)：
+
+```json
+{
+  "plugins": [
+    { "module": "./src/plugins/builtin/BuiltinShapesPlugin.ts" },
+    { "module": "./src/plugins/box/BoxPlugin.ts" },
+    { "module": "./src/plugins/stats/StatsPlugin.ts" },
+    { "module": "./src/plugins/box-attributes/BoxAttributePlugin.ts" },
+    { "module": "./src/plugins/tree-star/TreeStarPlugin.ts" }
+  ]
+}
+```
+
+打开方式：
+
+```bash
+node src/presentation/cli.ts --config plugins.config.json
+```
+
+### 4.3 加载器契约
+
+- 顺序：按配置数组顺序加载；enabled=false 完全跳过；options 作为 activate 的第二参数传入。
+- 解析：相对模块路径以配置文件目录为基准；模块用动态 import 加载，default 导出必须是 { activate(ctx) }。
+- 清单：读取插件同目录 package.json 的 contributes（shapes / commands / decorators / attributes），缺省为空。
+- 事务：每次激活前对四个注册表做快照，失败时整体回滚，保留已成功插件。
+- 四类失败输出（均以 error: 开头并继续启动）：
+  - error: plugin not found: <module>
+  - error: plugin has no default export: <module>
+  - error: plugin manifest mismatch: <name> (declared: …, registered: …)
+  - error: plugin failed to activate: <name> (<reason>)
+- 重复注册：error: duplicate registration: <category>/<name>。
+- 配置语法/结构非法：error: invalid plugin config。
+
+加载器不硬编码任何具体插件名，也没有 import / switch 分支；新增插件只改配置文件。
+
+## 5. 模块依赖图
+
+源文件：[diagrams/plugin-architecture.puml](diagrams/plugin-architecture.puml)。
+
+```plantuml
+@startuml
+skinparam componentStyle rectangle
+
+package "presentation" {
+  [cli.ts] --> [CommandDispatcher]
+}
+
+package "kernel" {
+  [PluginContext] --> [ShapeRegistry]
+  [PluginContext] --> [CommandRegistry]
+  [PluginContext] --> [TreeDecoratorRegistry]
+  [PluginContext] --> [AttributeHandlerRegistry]
+}
+
+package "assembly" {
+  [runtime.ts] --> [PluginContext]
+  [runtime.ts] --> [codeAssembly]
+  [runtime.ts] --> [PluginLoader]
+}
+
+package "plugins" {
+  [builtin shapes]
+  [builtin commands]
+  [box]
+  [stats]
+  [dir]
+  [tree-star]
+}
+
+[CommandDispatcher] --> [CommandRegistry]
+[SvgReader] --> [ShapeRegistry]
+[SetAttributeCommand] --> [AttributeHandlerRegistry]
+[TreeFormatter] --> [TreeDecoratorRegistry]
+
+[codeAssembly] ..> [builtin shapes]
+[codeAssembly] ..> [box]
+[codeAssembly] ..> [stats]
+[PluginLoader] ..> [plugins] : 按配置动态加载
+
+[plugins] ..> [PluginContext] : activate(ctx)
+@enduml
+```
+
+与 Phase 1 的差异：
+
+| Phase 1 | Phase 2 |
+|---|---|
+| ShapeFactory 按类型 switch | ShapeRegistry 注册表 + 插件 provider |
+| CommandDispatcher 内含 19 条命令分支 | 内核只查表；命令实现在插件中 |
+| TreeFormatter 直接输出标签 | TreeDecorator 扩展点，渲染器不认标签 |
+| set 直接调用 shape.setAttribute | AttributeHandler 优先，回落到白名单 |
+| 组合根直接 new 全部实现 | 代码装配 / 配置装配两种方式 |
+
+## 6. dir 的目录访问适配器
+
+| 适配器角色 | 实现 |
+|---|---|
+| Target（客户端期望的接口） | [DirectoryLister.ts](../src/plugins/dir/DirectoryLister.ts)：list(path) => DirectoryEntry[] |
+| Adaptee（已有的、接口不兼容的实现） | node:fs 的 readdirSync（Dirent） |
+| Adapter | [NodeDirectoryLister.ts](../src/plugins/dir/NodeDirectoryLister.ts)：把 Dirent 映射为 DirectoryEntry |
+| Client | [DirPlugin.ts](../src/plugins/dir/DirPlugin.ts)：排序、格式化、错误处理 |
+
+- 插件命令只依赖 DirectoryLister；测试替身可覆盖混合文件/目录、空目录、隐藏项、读取失败与稳定排序。
+- 真实适配器用临时目录验证；符号链接不跟随，按普通文件显示。
+- 目录访问与 SVG 文档无关：未执行 init/read 时可用，且不改变文档、dirty 或 undo 历史。
+
+## 7. 行为契约
+
+- 一次编辑命令 = 一个 undo 单元；set 即使经处理器修改多个子部件，也只有一个快照。
+- 处理器抛错时用同一快照回滚，execute 抛出即不入历史栈。
+- tree 在没有任何装饰器时与 Phase 1 逐字节一致（测试覆盖）。
+- stats 不进入 undo 栈；dir 不改变任何文档状态。
+- 禁用可选插件（--builtins-only）时，命令集合与输出回到 Phase 1。
+
+## 8. ADR
+
+### ADR-1 属性扩展点契约
+
+- 处理器接口使用 shape 对象而不是 id：内核已经定位图形，避免处理器重复查表；处理器只能调用公开 API（children、setAttribute），不触碰内部字段。
+- 多个处理器同时命中时**拒绝**：error: multiple handlers for attribute: <attr> (<names>)，不做优先级覆盖，避免未定义行为。
+- 一次 set 是一个 undo 单元：执行前对目标子树做属性快照，undo 恢复全部子部件；redo 重新执行处理器。
+- 处理器部分修改后抛错：用同一快照回滚并重新抛出；命令未入历史栈。
+
+### ADR-2 box 的读回降级
+
+- 未安装 box 插件：data-kind="box" 的 g 由内置分组 provider 认领，降级为普通 g，子节点照常保留。
+- 已安装但结构不完整（不是恰好一个 rect + 一个 text）：整份读入拒绝（invalid-box），不产生不完整对象，保持原文档。
+- 重复 id 在全局 id 收集阶段就拒绝，不依赖降级消除。
+
+### ADR-3 dirty 语义与祖先传播
+
+- 采用「内容与上次保存基线不一致」：保存基线指纹表在 init/read/save 时重建，undo 回到保存点后 * 消失。
+- 新建节点没有基线指纹，立即标记 *。
+- 不向普通容器祖先传播；只有根行代表整篇文档的脏状态。
+- 同一行多个标签按插件注册顺序拼接，单空格分隔，例如 (box) *。
+
+### ADR-4 配置清单校验时机
+
+- 先激活、再对比 contributes 与本次实际注册的类别/名称集合；不一致则回滚该插件的全部注册并报 manifest mismatch。
+- 这样校验覆盖运行期真实行为，而不是只比对静态声明；回滚保证失败插件不会留下半套能力。
+
+### ADR-5 读回时的元素认领
+
+- provider 可显式声明 claimsElement；内核先让显式认领者匹配，再按 xmlTag 默认匹配。
+- 因此 box 可以复用 g 标签同时只认领 data-kind="box"，普通 g 不受影响。
+
+## 9. 测试与验证
+
+```bash
+node node_modules/typescript/bin/tsc -p tsconfig.test.json   # 0 error
+node test/all.test.ts                                         # 69 项通过
+```
+
+覆盖：四个扩展点的注册/调用/缺省行为、box 创建与读回、stats/dir 命令、dir 适配器替身与真实文件系统、modified-star 状态机、属性处理器事务与回滚、加载器四类失败路径与重复注册回滚、双装配插件集合一致。
+
+Phase 1 基线：--builtins-only 只装内置插件，帮助、tree 与命令集合与 Phase 1 一致（专项测试）。
+
+## 10. 已知缺口（收尾项）
+
+- docs/metrics 的行数与圈复杂度脚本尚未提交（要求由脚本从 git 历史生成）。
+- 双装配的转录逐字节对比（cli-1.txt / box 会话 / stats+dir 会话）尚未固化。
+- 尚未打 tag p2。
+- 可选拓展（diamond 等）未实现。

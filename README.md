@@ -103,6 +103,21 @@ SVG_editor_CLI/
 
 扩展独立构建（`cd vscode-extension && npm install && npm test`），不影响 CLI 的测试与构建。
 
+## Phase 2 第二部分：CLI 插件式重构
+
+CLI 已重构为「内核 + 四个扩展点 + 插件 + 装配」：
+
+- 四个扩展点：**ShapeProvider**（六种内置图形 + box）、**Command**（内置命令 + stats/dir）、**TreeDecorator**（modified-star / (box)）、**AttributeHandler**（box 的 fill / label）。
+- 两种装配方式：默认代码装配；`--config plugins.config.json` 配置装配；`--builtins-only` 回到 Phase 1 能力用于基线对照。
+- 架构、扩展点清单、加载器契约、依赖图与 ADR：[doc/README.md](doc/README.md)
+- Phase 1 原始方案（归档）：[doc/phase1-architecture.md](doc/phase1-architecture.md)
+
+```bash
+node src/presentation/cli.ts                            # 代码装配 + 全部插件
+node src/presentation/cli.ts --config plugins.config.json   # 配置装配
+node src/presentation/cli.ts --builtins-only            # Phase 1 基线
+```
+
 ## 已知边界
 
 - 不实现 `box` 插件类型（实验文档明确为后续插件化阶段目标）；

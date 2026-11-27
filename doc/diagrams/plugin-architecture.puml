@@ -1,0 +1,48 @@
+@startuml
+skinparam componentStyle rectangle
+
+package "presentation" {
+  [cli.ts] --> [CommandDispatcher]
+  [CommandDispatcher] --> [CommandRegistry]
+}
+
+package "kernel" {
+  [PluginContext] --> [ShapeRegistry]
+  [PluginContext] --> [CommandRegistry]
+  [PluginContext] --> [TreeDecoratorRegistry]
+  [PluginContext] --> [AttributeHandlerRegistry]
+}
+
+package "assembly" {
+  [runtime.ts] --> [PluginContext]
+  [runtime.ts] --> [codeAssembly]
+  [runtime.ts] --> [PluginLoader]
+}
+
+package "infrastructure" {
+  [SvgReader] --> [ShapeRegistry]
+  [TreeFormatter] --> [TreeDecoratorRegistry]
+}
+
+package "plugins" {
+  [builtin shapes]
+  [builtin commands]
+  [box]
+  [box-attributes]
+  [stats]
+  [dir]
+  [tree-star]
+}
+
+[SetAttributeCommand] --> [AttributeHandlerRegistry]
+
+[codeAssembly] ..> [builtin shapes]
+[codeAssembly] ..> [box]
+[codeAssembly] ..> [stats]
+[codeAssembly] ..> [dir]
+[codeAssembly] ..> [box-attributes]
+[codeAssembly] ..> [tree-star]
+
+[PluginLoader] ..> [plugins] : 按配置动态加载
+[plugins] ..> [PluginContext] : activate(ctx)
+@enduml

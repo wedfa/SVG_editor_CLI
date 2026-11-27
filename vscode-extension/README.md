@@ -125,6 +125,28 @@ npm run typecheck
 - 文件装饰接口是同步的，渲染时无法可靠判断资源类型；名称为 `xxx.svg` 的**目录**在极少数情况下可能被误加徽标（Explorer 正常只对文件调用 provider）。
 - 大纲只展示元素层级，不校验 SVG 规范，也不解析命名空间与 `defs` 引用关系。
 - 超大文档受 `MAX_OUTLINE_NODES`（5000）限制，超出部分不进入大纲，避免拖垮扩展宿主。
+- 扩展在 `onStartupFinished` 时激活；若文件在扩展激活**之前**就已打开，大纲可能要重新打开该文件（或重载窗口）才会出现。这是激活时序问题，不是解析失败。
+- 扩展在 `onStartupFinished` 时激活；如果文件在扩展激活**之前**就已经打开，大纲可能要等重新打开该文件（或重新加载窗口）才会出现。这是激活时序问题，不是解析失败。
+
+## 运行截图
+
+以下截图来自扩展开发宿主的实际运行（文件在 docs/images/ 中）：
+
+![Explorer 中的 SVG 徽标](docs/images/vscode-svg-badge.png)
+
+*图 1：fixtures 中 example.svg 与 broken.svg 右侧显示 []，plain.txt 与目录没有标记。*
+
+![原生大纲与源码定位](docs/images/vscode-svg-outline.png)
+
+*图 2：大纲层级为 svg → g#flow → rect#start / g#nested → text；点击 rect#start 后光标定位到第 3 行。*
+
+![编辑后大纲更新](docs/images/vscode-svg-outline-update.png)
+
+*图 3：把 id="flow" 改为 id="renamed" 后，大纲自动刷新为 g#renamed。*
+
+![不完整 XML](docs/images/vscode-svg-broken.png)
+
+*图 4：broken.svg 中被截断的 XML 不会让扩展崩溃，仍显示部分结构。*
 
 ## 与任务书对照
 

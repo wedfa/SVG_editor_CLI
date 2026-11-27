@@ -138,6 +138,7 @@ test('box: 子部件 id 与文档冲突时整条命令失败且不留残余', as
       shapes: runtime.shapes,
       commands: runtime.commands,
       decorators: runtime.decorators,
+      attributeHandlers: runtime.context.attributes,
     },
     runtime.commands,
   );

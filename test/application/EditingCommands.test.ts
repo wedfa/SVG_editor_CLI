@@ -5,6 +5,7 @@ import { CanvasDocument } from '../../src/domain/CanvasDocument.ts';
 import { Group } from '../../src/domain/Group.ts';
 import { Rect } from '../../src/domain/shapes/Rect.ts';
 import { CommandManager } from '../../src/application/CommandManager.ts';
+import { AttributeHandlerRegistry } from '../../src/kernel/AttributeHandlerRegistry.ts';
 import { CreateShapeCommand } from '../../src/application/commands/CreateShapeCommand.ts';
 import { GroupShapesCommand } from '../../src/application/commands/GroupShapesCommand.ts';
 import { UngroupCommand } from '../../src/application/commands/UngroupCommand.ts';
@@ -45,7 +46,7 @@ test('set: undo removes a style that did not exist before', () => {
   const history = new CommandManager();
   const rect = createRect(document, history, 'r1');
 
-  history.execute(new SetAttributeCommand(rect, 'fill', '#fff'));
+  history.execute(new SetAttributeCommand(rect, 'fill', '#fff', new AttributeHandlerRegistry()));
   assert.equal(rect.getStyle('fill'), '#fff');
 
   history.undo();

@@ -45,6 +45,7 @@ function buildHarness(options: { stats?: boolean; dirLister?: DirectoryLister } 
       shapes: context.shapes,
       commands: context.commands,
       decorators: context.decorators,
+      attributeHandlers: context.attributes,
     },
     context.commands,
   );

@@ -8,4 +8,5 @@ import './presentation/CommandDispatcher.test.ts';
 import './plugins/ShapeProvider.test.ts';
 import './plugins/CommandPlugins.test.ts';
 import './plugins/TreeDecorator.test.ts';
+import './plugins/AttributeHandler.test.ts';
 import './assembly/PluginAssembly.test.ts';

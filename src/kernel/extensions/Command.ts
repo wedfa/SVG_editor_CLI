@@ -4,6 +4,7 @@ import type { DocumentReader } from '../../application/ports/DocumentReader.ts';
 import type { DocumentWriter } from '../../application/ports/DocumentWriter.ts';
 import type { ShapeRegistry } from '../ShapeRegistry.ts';
 import type { TreeDecoratorRegistry } from '../TreeDecoratorRegistry.ts';
+import type { AttributeHandlerRegistry } from '../AttributeHandlerRegistry.ts';
 
 /**
  * 命令参数：保留“是否带引号”，供位置敏感的参数（如 create 的 in 子句）判断。
@@ -21,6 +22,7 @@ export interface CommandContext {
   readonly shapes: ShapeRegistry;
   readonly commands: CommandRegistry;
   readonly decorators: TreeDecoratorRegistry;
+  readonly attributeHandlers: AttributeHandlerRegistry;
 }
 
 /**

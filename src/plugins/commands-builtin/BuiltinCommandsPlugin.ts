@@ -7,6 +7,7 @@ import type { DocumentReader } from '../../application/ports/DocumentReader.ts';
 import type { DocumentWriter } from '../../application/ports/DocumentWriter.ts';
 import type { CommandRegistry } from '../../kernel/CommandRegistry.ts';
 import type { TreeDecoratorRegistry } from '../../kernel/TreeDecoratorRegistry.ts';
+import type { AttributeHandlerRegistry } from '../../kernel/AttributeHandlerRegistry.ts';
 import type { ShapeRegistry } from '../../kernel/ShapeRegistry.ts';
 import type { CommandContext, CommandProvider, CommandToken } from '../../kernel/extensions/Command.ts';
 import type { PluginContext } from '../../kernel/PluginContext.ts';
@@ -65,6 +66,7 @@ export class BuiltinCommandProvider implements CommandProvider {
   private shapes!: ShapeRegistry;
   private commands!: CommandRegistry;
   private decorators!: TreeDecoratorRegistry;
+  private attributeHandlers!: AttributeHandlerRegistry;
   private readonly treeFormatter = new TreeFormatter();
   private readonly showFormatter = new ShowFormatter();
 
@@ -75,6 +77,7 @@ export class BuiltinCommandProvider implements CommandProvider {
     this.shapes = context.shapes;
     this.commands = context.commands;
     this.decorators = context.decorators;
+    this.attributeHandlers = context.attributeHandlers;
     return this.execute({ name, args });
   }
 
@@ -237,7 +240,7 @@ export class BuiltinCommandProvider implements CommandProvider {
     const attribute = args[1]?.value ?? '';
     const value = args[2]?.value ?? '';
     return resultLines(
-      this.session.history.execute(new SetAttributeCommand(shape, attribute, value)),
+      this.session.history.execute(new SetAttributeCommand(shape, attribute, value, this.attributeHandlers)),
     );
   }
 

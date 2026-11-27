@@ -1,0 +1,10 @@
+{
+  "name": "@svgframe/plugin-box-attributes",
+  "private": true,
+  "type": "module",
+  "contributes": {
+    "attributes": [
+      "box-attributes"
+    ]
+  }
+}

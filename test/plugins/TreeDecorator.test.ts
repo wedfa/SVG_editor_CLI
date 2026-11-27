@@ -37,6 +37,7 @@ function harness(options: { star?: boolean; box?: boolean } = {}) {
       shapes: context.shapes,
       commands: context.commands,
       decorators: context.decorators,
+      attributeHandlers: context.attributes,
     },
     context.commands,
   );

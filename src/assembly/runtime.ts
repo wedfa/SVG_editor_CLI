@@ -5,6 +5,7 @@ import { PluginContext } from '../kernel/PluginContext.ts';
 import type { CommandRegistry } from '../kernel/CommandRegistry.ts';
 import type { ShapeRegistry } from '../kernel/ShapeRegistry.ts';
 import type { TreeDecoratorRegistry } from '../kernel/TreeDecoratorRegistry.ts';
+import { BoxAttributePlugin } from '../plugins/box-attributes/BoxAttributePlugin.ts';
 import { BoxPlugin } from '../plugins/box/BoxPlugin.ts';
 import { BuiltinCommandsPlugin } from '../plugins/commands-builtin/BuiltinCommandsPlugin.ts';
 import { BuiltinShapesPlugin } from '../plugins/builtin/BuiltinShapesPlugin.ts';
@@ -13,7 +14,7 @@ import { NodeDirectoryLister } from '../plugins/dir/NodeDirectoryLister.ts';
 import { StatsPlugin } from '../plugins/stats/StatsPlugin.ts';
 import { TreeStarPlugin } from '../plugins/tree-star/TreeStarPlugin.ts';
 import { loadPlugins } from './PluginLoader.ts';
-import { COMMAND_ASSEMBLY, SHAPE_ASSEMBLY, TREE_ASSEMBLY } from './selection.ts';
+import { ATTRIBUTE_ASSEMBLY, COMMAND_ASSEMBLY, SHAPE_ASSEMBLY, TREE_ASSEMBLY } from './selection.ts';
 
 export interface Runtime {
   readonly shapes: ShapeRegistry;
@@ -42,7 +43,8 @@ export async function assembleRuntime(
   if (
     SHAPE_ASSEMBLY === 'config' ||
     COMMAND_ASSEMBLY === 'config' ||
-    TREE_ASSEMBLY === 'config'
+    TREE_ASSEMBLY === 'config' ||
+    ATTRIBUTE_ASSEMBLY === 'config'
   ) {
     const result = await loadPlugins(configPath ?? defaultConfigPath(), context);
     for (const message of result.errors) {
@@ -63,6 +65,10 @@ export async function assembleRuntime(
 
   if (TREE_ASSEMBLY === 'code') {
     new TreeStarPlugin().activate(context);
+  }
+
+  if (ATTRIBUTE_ASSEMBLY === 'code') {
+    new BoxAttributePlugin().activate(context);
   }
 
   return {
